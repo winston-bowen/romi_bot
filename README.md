@@ -44,3 +44,13 @@ Drive through every room, then save the map into the package (rebuild to install
     ros2 run nav2_map_server map_saver_cli -f src/romi_bot_mapping/maps/<name>/map --ros-args -p use_sim_time:=true
 
 `maps/small_house` is the map of Gazebo's small_house, carried over from `ros_romi_bot`.
+
+## Finding the robot in a map
+
+With the robot driving as above (and no slam_toolbox), start map_server and AMCL in `small_house`'s map, and RViz:
+
+    ros2 launch romi_bot_localization global_localization.launch.py use_sim_time:=true
+    ros2 run rviz2 rviz2 -d install/romi_bot_description/share/romi_bot_description/rviz/mapping.rviz --ros-args -p use_sim_time:=true
+
+`map_name:=<folder of romi_bot_mapping/maps>` picks another map, `amcl_config:=` another parameters file.
+AMCL starts at the map's origin, where Gazebo spawns the robot; elsewhere, set the pose with RViz's 2D Pose Estimate.
