@@ -82,9 +82,14 @@ With the robot found in its map as above, start nav2 and send goals with RViz's 
 
 ## The delivery supervisor
 
-With the simulation and nav2 up, start the supervisor:
+With the simulation and nav2 up, start the supervisor and the delivery app's
+page (`demo/index.html`, served with its WebSocket by `demo/bridge.py`):
 
-    ros2 launch romi_bot_supervision supervision.launch.py
+    ros2 launch romi_bot_supervision supervision.launch.py token:=411
+
+Open http://localhost:8765/?token=411 and press Connect. Any text works as the
+token; without one, anyone on the network can command the robot. `port:=`
+changes the port.
 
 It delivers to the places in `config/places_small_house.yaml` (`map_name:=` or
 `places_file:=` for others). Commands go in as JSON on

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Robot Delivery</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: black;
+      color: white;
+    }
+    .box {
+      background: darkslategray;
+      border: 1px solid gray;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    label {
+      font-size: 0.9rem;
+      color: lightgray;
+    }
+    input, select, button {
+      font-size: 1rem;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid gray;
+      background: slategray;
+      color: white;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary { background: royalblue; border-color: royalblue; }
+    button.warn { background: darkorange; border-color: darkorange; }
+    button.danger { background: crimson; border-color: crimson; }
+    button.ok { background: seagreen; border-color: seagreen; }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      background: dimgray;
+    }
+    .alert-banner {
+      border-left: 4px solid darkorange;
+      padding-left: 10px;
+      margin-top: 8px;
+    }
+    .hidden { display: none; }
+    .meta { color: lightgray; font-size: 0.9rem; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <!-- connection box -->
+  <div class="box">
+    <div class="row">
+      <input id="wsUrl" type="text" value="ws://localhost:8765" style="flex: 1; min-width: 180px;" />
+      <button id="connectBtn" class="ok" onclick="connectWs()">Connect</button>
+    </div>
+    <div class="meta" id="connStatus">Disconnected</div>
+  </div>
+
+  <!-- robot status + alert -->
+  <div class="box">
+    <div class="row" style="justify-content: space-between;">
+      <div>
+        <strong id="robotId">Rob</strong>
+        <span class="badge" id="robotState">navigation</span>
+      </div>
+      <select id="conditionMode" onchange="render()">
+        <option value="context_rich">Context-Rich Alert</option>
+        <option value="basic">Basic Alert</option>
+      </select>
+    </div>
+    <div class="meta" id="missionStatus">Status: Waiting for state</div>
+    <div class="meta" id="lastAck">Ack: None</div>
+
+    <div id="alertBox" class="alert-banner hidden">
+      <div id="alertTitle"><strong>Intervention Required</strong></div>
+      <div id="contextDetails" class="meta"></div>
+    </div>
+  </div>
+
+  <!-- start a delivery -->
+  <div class="box">
+    <div class="row">
+      <select id="startDestSelect"></select>
+      <button class="ok" onclick="sendCommand('start_mission', 'startDestSelect')">Start Delivery</button>
+    </div>
+  </div>
+
+  <!-- operator buttons -->
+  <div class="box">
+    <div class="row">
+      <button class="primary" onclick="sendCommand('retry_goal', 'altDestSelect')">Retry Goal</button>
+      <select id="altDestSelect"></select>
+      <button class="warn" onclick="sendCommand('alt_destination', 'altDestSelect')">Use Alt Dest</button>
+      <button class="danger" onclick="sendCommand('abort_mission', 'altDestSelect')">Abort Mission</button>
+    </div>
+  </div>
+
+  <!-- testing stuff (the mock buttons only show when the bridge runs with --mock) -->
+  <div class="box">
+    <div class="row">
+      <button class="mock-only hidden" onclick="sendRaw('simulate_failure')">Simulate Blocked Route</button>
+      <button class="mock-only hidden" onclick="sendRaw('reset_normal')">Reset Normal</button>
+      <button onclick="downloadCsv()">Export CSV Log</button>
+    </div>
+    <div class="meta" id="logCount">Logged events: 0</div>
+  </div>
+
+  <script>
+    var socket = null;
+    var currentState = null;
+    var lastAlertAt = null;
+    var logs = [];
+
+    // when the bridge served this page, connect back to it: same host and port, wss on https,
+    // and the access token from the page's own ?token=
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      var wsScheme = location.protocol === "https:" ? "wss://" : "ws://";
+      document.getElementById("wsUrl").value = wsScheme + location.host + "/" + location.search;
+    }
+
+    // save one row for the csv
+    function recordLog(eventType, detail, responseTimeMs = "") {
+      var cond = document.getElementById("conditionMode").value;
+      var st = "";
+      if (currentState) st = currentState.state;
+      logs.push({
+        iso_time: new Date().toISOString(),
+        condition: cond,
+        robot_state: st,
+        event_type: eventType,
+        detail: detail,
+        response_time_ms: responseTimeMs
+      });
+      document.getElementById("logCount").textContent = "Logged events: " + logs.length;
+    }
+
+    // buzz + beep so the operator notices
+    function notifyOperator() {
+      if (navigator.vibrate) {
+        navigator.vibrate([150, 80, 150]);
+      }
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.value = 660;
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } catch (e) {}
+    }
+
+    // open the websocket
+    function connectWs() {
+      var url = document.getElementById("wsUrl").value.trim();
+      if (socket) {
+        socket.close();
+      }
+      socket = new WebSocket(url);
+      socket.onopen = function () {
+        document.getElementById("connStatus").textContent = "Connected to " + url;
+        recordLog("connection", "connected");
+      };
+      socket.onclose = function (event) {
+        var reason = event.code === 4001 ? " (wrong or missing access token)" : "";
+        document.getElementById("connStatus").textContent = "Disconnected" + reason;
+        recordLog("connection", "disconnected" + reason);
+      };
+      socket.onmessage = function (event) {
+        var msg = JSON.parse(event.data);
+        currentState = msg.payload;
+        if (msg.type === "intervention_event") {
+          // start the response timer
+          lastAlertAt = performance.now();
+          notifyOperator();
+          recordLog("intervention_event", currentState.failure_reason || "blocked");
+        } else {
+          recordLog(msg.type, currentState.last_ack || "");
+        }
+        render();
+      };
+    }
+
+    // send a simple message with just a type
+    function sendRaw(type) {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify({ type: type }));
+    }
+
+    // send an operator command and log how long they took
+    function sendCommand(action, destSelectId) {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      var rt = "";
+      if (lastAlertAt !== null) rt = Math.round(performance.now() - lastAlertAt);
+      lastAlertAt = null;
+      var dest = document.getElementById(destSelectId).value;
+      var payload = { type: "command", action: action, destination: dest };
+      socket.send(JSON.stringify(payload));
+      recordLog("operator_command", action + ":" + dest, rt);
+    }
+
+    // redraw the whole page from currentState
+    function render() {
+      if (!currentState) return;
+      var mode = document.getElementById("conditionMode").value;
+      document.getElementById("robotId").textContent = currentState.robot_id;
+      document.getElementById("robotState").textContent = currentState.state;
+      document.getElementById("missionStatus").textContent = "Status: " + currentState.mission_status;
+      document.getElementById("lastAck").textContent = "Ack: " + currentState.last_ack;
+
+      // rebuild the dropdowns but keep what they picked
+      fillSelect("altDestSelect", currentState.alt_destinations);
+      fillSelect("startDestSelect", currentState.destinations);
+      document.querySelectorAll(".mock-only").forEach(function (b) { b.classList.toggle("hidden", !currentState.mock); });
+
+      // show/hide the alert
+      var alertBox = document.getElementById("alertBox");
+      var contextDetails = document.getElementById("contextDetails");
+      var needsAlert = currentState.state === "waiting_for_intervention";
+      alertBox.classList.toggle("hidden", !needsAlert);
+
+      if (needsAlert) {
+        if (mode === "context_rich") {
+          contextDetails.textContent =
+            "Location: " + currentState.location + " | Destination: " + currentState.destination + " | " +
+            "Reason: " + currentState.failure_reason;
+        } else {
+          contextDetails.textContent = "Navigation requires operator intervention.";
+        }
+      }
+    }
+
+    function fillSelect(id, names) {
+      var select = document.getElementById(id);
+      var currentVal = select.value;
+      select.innerHTML = "";
+      (names || []).forEach(function (d) {
+        var opt = document.createElement("option");
+        opt.value = d;
+        opt.textContent = d;
+        select.appendChild(opt);
+      });
+      if (currentVal && (names || []).indexOf(currentVal) >= 0) select.value = currentVal;
+    }
+
+    // dump the logs to a csv file
+    function downloadCsv() {
+      var headers = ["iso_time", "condition", "robot_state", "event_type", "detail", "response_time_ms"];
+      var rows = logs.map(function (r) {
+        return headers.map(function (h) {
+          return '"' + String(r[h] ?? "").replaceAll('"', '""') + '"';
+        }).join(",");
+      });
+      var blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "supervision_log.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>

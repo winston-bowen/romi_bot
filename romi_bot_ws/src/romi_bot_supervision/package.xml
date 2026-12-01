@@ -3,7 +3,7 @@
 <package format="3">
   <name>romi_bot_supervision</name>
   <version>0.0.0</version>
-  <description>Delivery mission supervisor for the delivery app</description>
+  <description>Delivery mission supervisor and the WebSocket bridge to the delivery app's page</description>
   <maintainer email="ros@todo.todo">ros</maintainer>
   <license>TODO: License declaration</license>
 
@@ -16,6 +16,7 @@
   <exec_depend>action_msgs</exec_depend>
   <exec_depend>nav2_msgs</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-websockets</exec_depend>
   <exec_depend>romi_bot_navigation</exec_depend>
 
   <export>

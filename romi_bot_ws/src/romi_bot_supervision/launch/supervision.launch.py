@@ -3,6 +3,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch_ros.actions import Node
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
+import os
 
 
 def generate_launch_description():
@@ -20,6 +21,13 @@ def generate_launch_description():
         description="Named places file; overrides map_name",
     )
     use_sim_time_arg = DeclareLaunchArgument("use_sim_time", default_value="true")
+    port_arg = DeclareLaunchArgument("port", default_value="8765", description="Port for the app's page and WebSocket")
+    token_arg = DeclareLaunchArgument(
+        "token",
+        default_value=os.environ.get("SUPERVISION_TOKEN", ""),
+        description="Access token the app must send (?token=...); empty allows anyone on the network",
+    )
+    mock_arg = DeclareLaunchArgument("mock", default_value="false", description="Enable the UI's mock failure buttons")
 
     supervisor = Node(
         package="romi_bot_supervision",
@@ -32,9 +40,26 @@ def generate_launch_description():
             ],
     )
 
+    bridge = Node(
+        package="romi_bot_supervision",
+        executable="bridge.py",
+        name="supervision_web_bridge",
+        output="screen",
+        arguments=[
+            "--port", LaunchConfiguration("port"),
+            "--token", LaunchConfiguration("token"),
+            "--web-root", os.path.join(share, "web"),
+            "--mock", LaunchConfiguration("mock"),
+            ],
+    )
+
     return LaunchDescription([
         map_name_arg,
         places_file_arg,
         use_sim_time_arg,
+        port_arg,
+        token_arg,
+        mock_arg,
         supervisor,
+        bridge,
     ])

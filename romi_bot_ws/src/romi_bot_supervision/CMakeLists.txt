@@ -6,9 +6,18 @@ find_package(ament_cmake_python REQUIRED)
 
 ament_python_install_package(${PROJECT_NAME})
 
+# the delivery app's bridge and page live in the demo folder at the repository root
+set(DEMO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../demo)
+
 install(PROGRAMS
   ${PROJECT_NAME}/supervisor.py
+  ${DEMO_DIR}/bridge.py
   DESTINATION lib/${PROJECT_NAME}
+)
+
+install(FILES
+  ${DEMO_DIR}/index.html
+  DESTINATION share/${PROJECT_NAME}/web
 )
 
 install(
