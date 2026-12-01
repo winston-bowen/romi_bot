@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 
-<robot name="romipi" xmlns:xacro="http://ros.org/wiki/xacro">
+<robot name="romi_bot" xmlns:xacro="http://ros.org/wiki/xacro">
 
   <!-- Load Simulated or Real Hardware Interfaces -->
   <xacro:arg name="is_sim" default="true"/>
@@ -10,8 +10,8 @@
 
   <xacro:include filename="common_properties.xacro"/>
   <xacro:include filename="romi_decks.xacro"/>
-  <xacro:include filename="romipi.gazebo.xacro"/>
-  <xacro:include filename="romipi.ros2_control.xacro"/>
+  <xacro:include filename="romi_bot.gazebo.xacro"/>
+  <xacro:include filename="romi_bot.ros2_control.xacro"/>
 
   <xacro:property name="base_link_mass" value="8.2573504e-01" />
   <!-- <xacro:property name="base_link_mass" value="0.5" /> -->

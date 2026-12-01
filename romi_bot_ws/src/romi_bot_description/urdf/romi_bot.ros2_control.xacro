@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<robot name="romipi" xmlns:xacro="http://ros.org/wiki/xacro">
+<robot name="romi_bot" xmlns:xacro="http://ros.org/wiki/xacro">
     <!-- The wheels through ros2_control. Simulation only for now: the real
          robot's hardware interface comes later. -->
     <xacro:if value="$(arg is_sim)">

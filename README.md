@@ -10,6 +10,22 @@ From `romi_bot_ws`, and again after any change:
     colcon build
     source install/setup.bash
 
+## The whole simulation, one launch
+
+    # Gazebo, driving, EKF, AMCL in small_house's map and RViz; nav2 30 s in
+    ros2 launch romi_bot_bringup simulation_and_navigation.launch.py cameras:=false
+
+    # without nav2; use_slam:=true makes a map with slam_toolbox instead of AMCL
+    ros2 launch romi_bot_bringup simulated_robot.launch.py cameras:=false
+
+Send goals with RViz's 2D Goal Pose once nav2 is up (about 40 s in). Drive with a
+gamepad, or the keyboard in a terminal of its own (below). `gui:=false` runs
+Gazebo without its window; `real_time_factor:=3` asks it to run faster.
+If nav2's bringup stops at "failed to send response to /<server>/change_state",
+stop everything, run `fastdds shm clean`, and launch again.
+
+The sections below start the same pieces one by one.
+
 ## Driving the simulated robot
 
 Three terminals in `romi_bot_ws`, each with `install/setup.bash` sourced:

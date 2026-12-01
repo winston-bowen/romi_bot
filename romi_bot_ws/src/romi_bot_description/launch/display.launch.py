@@ -12,7 +12,7 @@ def generate_launch_description():
     
     model_arg = DeclareLaunchArgument(
         name="model",
-        default_value=os.path.join(get_package_share_directory("romi_bot_description"), "urdf", "romipi.urdf.xacro"),
+        default_value=os.path.join(get_package_share_directory("romi_bot_description"), "urdf", "romi_bot.urdf.xacro"),
         description="Absolute path to robot URDF file"
     )
 

@@ -135,11 +135,11 @@ def generate_launch_description():
     spawn_robot = Node(
         package="ros_gz_sim",
         executable="create",
-        name="spawn_romipi",
+        name="spawn_romi_bot",
         output="screen",
         arguments=[
             "-name",
-            "romipi",
+            "romi_bot",
             "-topic",
             "robot_description",
             "-x",
@@ -184,7 +184,7 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 "model",
                 default_value=os.path.join(
-                    description_share, "urdf", "romipi.urdf.xacro"
+                    description_share, "urdf", "romi_bot.urdf.xacro"
                 ),
                 description="Absolute path to the robot xacro file",
             ),

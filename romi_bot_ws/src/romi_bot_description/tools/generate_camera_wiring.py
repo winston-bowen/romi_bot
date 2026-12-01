@@ -12,7 +12,7 @@ smooth spline:
   * the rest are fixed points on the route to the Pi.
 
 If the camera moves, update CAMERA_ORIGIN to match camera1_to_parent in
-romipi.urdf.xacro (minus top_deck_z), then check the first fixed point of each
+romi_bot.urdf.xacro (minus top_deck_z), then check the first fixed point of each
 route.  Run this script and rebuild romi_bot_description.
 
 Requires numpy and scipy.

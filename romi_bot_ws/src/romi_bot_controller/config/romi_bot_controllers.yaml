@@ -14,7 +14,7 @@ romi_bot_controller:
     left_wheel_names  : ['wheel_left_joint']
     right_wheel_names : ['wheel_right_joint']
 
-    # the wheels of romipi.urdf.xacro: radius 0.0345 m, 0.14 m apart
+    # the wheels of romi_bot.urdf.xacro: radius 0.0345 m, 0.14 m apart
     wheel_separation : 0.14
     wheel_radius : 0.0345
 
