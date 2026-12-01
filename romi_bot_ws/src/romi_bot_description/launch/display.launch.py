@@ -42,10 +42,6 @@ def generate_launch_description():
         executable="rviz2",
         name="rviz2",
         output="screen",
-        additional_env={
-            "RMW_IMPLEMENTATION": "rmw_fastrtps_cpp",
-            "ROS_AUTOMATIC_DISCOVERY_RANGE": "SUBNET",
-        },
         arguments=["-d", os.path.join(get_package_share_directory("romi_bot_description"), "rviz", "display.rviz")]
     )
     

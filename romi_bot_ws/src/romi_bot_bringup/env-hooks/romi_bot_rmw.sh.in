@@ -1,0 +1,3 @@
+# Cyclone DDS for the whole workspace, unless RMW_IMPLEMENTATION is already set: with
+# Fast DDS, nav2 lifecycle bringup intermittently stalled on service replies.
+if [ -z "${RMW_IMPLEMENTATION}" ]; then export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp; fi

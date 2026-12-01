@@ -21,8 +21,11 @@ From `romi_bot_ws`, and again after any change:
 Send goals with RViz's 2D Goal Pose once nav2 is up (about 40 s in). Drive with a
 gamepad, or the keyboard in a terminal of its own (below). `gui:=false` runs
 Gazebo without its window; `real_time_factor:=3` asks it to run faster.
-If nav2's bringup stops at "failed to send response to /<server>/change_state",
-stop everything, run `fastdds shm clean`, and launch again.
+Sourcing `install/setup.bash` selects Cyclone DDS (`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`,
+unless it is already set): with Fast DDS, nav2's bringup intermittently stalled
+("failed to send response to /<server>/change_state", or the lifecycle manager
+losing AMCL). Start every terminal, RViz included, from a sourced shell so all
+of them use the same one.
 
 The sections below start the same pieces one by one.
 

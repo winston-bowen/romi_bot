@@ -59,7 +59,7 @@ the bedroom side of the house, where 1st Ave is. From this folder, with
 
 That puts a 3.4 m wall across the passage. Once the robot sees it, nav2
 finds no path, tries its recoveries (`autonomous_recovery`) and gives up,
-about 30 s after the wall went up in testing. The page then alerts
+about 26 s after the wall went up in testing. The page then alerts
 (`waiting_for_intervention`, "no path to the destination could be found") and
 the phone vibrates. The operator can then:
 
