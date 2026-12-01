@@ -26,8 +26,8 @@ romi_bot_controller:
     base_frame_id: base_footprint
     publish_limited_velocity: true
 
-    # odom -> base_footprint, until robot_localization takes it over
-    enable_odom_tf: true
+    # robot_localization's EKF publishes odom -> base_footprint
+    enable_odom_tf: false
 
     linear:
       x:

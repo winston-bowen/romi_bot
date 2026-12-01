@@ -17,9 +17,11 @@ Three terminals in `romi_bot_ws`, each with `install/setup.bash` sourced:
     # 1. Gazebo's small_house with the robot; cameras:=false runs it faster
     ros2 launch romi_bot_description gazebo.launch.py cameras:=false
 
-    # 2. once the robot is in Gazebo: the wheel controller, the joystick and the mux
+    # 2. once the robot is in Gazebo: the wheel controller, the joystick, the mux and the EKF
     ros2 launch romi_bot_controller controller.launch.py
     ros2 launch romi_bot_controller teleop.launch.py use_sim_time:=true
+    # robot_localization's EKF: odom -> base_footprint from the wheels and the IMU
+    ros2 launch romi_bot_localization local_localization.launch.py use_sim_time:=true
 
     # 3. the keyboard (it reads the terminal it runs in)
     ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true -r cmd_vel:=key_vel
