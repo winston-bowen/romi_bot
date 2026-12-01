@@ -31,3 +31,16 @@ forward and back and the right stick to turn. The joystick wins over the
 keyboard, and both over navigation (`twist_mux`).
 
 The model alone, with sliders for the wheels: `ros2 launch romi_bot_description display.launch.py`.
+
+## Making a map
+
+With the robot driving as above, start slam_toolbox and RViz:
+
+    ros2 launch romi_bot_mapping slam.launch.py use_sim_time:=true
+    ros2 run rviz2 rviz2 -d install/romi_bot_description/share/romi_bot_description/rviz/slam.rviz --ros-args -p use_sim_time:=true
+
+Drive through every room, then save the map into the package (rebuild to install it):
+
+    ros2 run nav2_map_server map_saver_cli -f src/romi_bot_mapping/maps/<name>/map --ros-args -p use_sim_time:=true
+
+`maps/small_house` is the map of Gazebo's small_house, carried over from `ros_romi_bot`.
