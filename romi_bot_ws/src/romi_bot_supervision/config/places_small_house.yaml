@@ -1,0 +1,8 @@
+# Named delivery places for the small_house map (map frame, metres and radians).
+# The app shows these names; the supervisor turns them into navigation goals.
+robot_id: Rob
+places:
+  Delivery Hub: {x: 0.0, y: 0.0, yaw: 0.0}
+  1234 Main St: {x: 7.0, y: -3.0, yaw: 0.0}
+  Main St: {x: 3.0, y: -1.4, yaw: 3.14}
+  1st Ave: {x: -4.0, y: 1.5, yaw: 1.57}

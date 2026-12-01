@@ -79,3 +79,18 @@ With the robot found in its map as above, start nav2 and send goals with RViz's 
     ros2 run rviz2 rviz2 -d install/romi_bot_description/share/romi_bot_description/rviz/navigation.rviz --ros-args -p use_sim_time:=true
 
 `config/nav2_params.yaml` is nav2's stock parameter file; its header lists every change.
+
+## The delivery supervisor
+
+With the simulation and nav2 up, start the supervisor:
+
+    ros2 launch romi_bot_supervision supervision.launch.py
+
+It delivers to the places in `config/places_small_house.yaml` (`map_name:=` or
+`places_file:=` for others). Commands go in as JSON on
+`/supervision/operator_command` (`start_mission` with a `destination`,
+`retry_goal`, `alt_destination` with a `destination`, `abort_mission`), and the
+mission state comes out as JSON on `/supervision/event`. For example:
+
+    ros2 topic pub --once /supervision/operator_command std_msgs/msg/String "{data: '{\"action\": \"start_mission\", \"destination\": \"Main St\"}'}"
+    ros2 topic echo /supervision/event
