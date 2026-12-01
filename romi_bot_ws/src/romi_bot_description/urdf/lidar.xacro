@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <material name="lidar_black"><color rgba="0.085 0.085 0.09 1"/></material>
+
+  <xacro:macro name="rplidar" params="parent x deck_z post_height">
+    <!-- SLAMTEC A1M8 devkit. The stock feet are included in the mesh. -->
+    <xacro:property name="feet_to_scan" value="0.0455"/>
+    <joint name="lidar_mount_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="lidar_mount_link"/>
+      <origin xyz="${x} 0 ${deck_z}"/>
+    </joint>
+    <link name="lidar_mount_link">
+      <xacro:romi_spacer name="rear_left_post"   x="-0.028" y="0.028"  bottom="0" top="${post_height}"/>
+      <xacro:romi_spacer name="rear_right_post"  x="-0.028" y="-0.028" bottom="0" top="${post_height}"/>
+      <xacro:romi_spacer name="front_left_post"  x="0.042"  y="0.020"  bottom="0" top="${post_height}"/>
+      <xacro:romi_spacer name="front_right_post" x="0.042"  y="-0.020" bottom="0" top="${post_height}"/>
+    </link>
+    <joint name="base_scan_joint" type="fixed">
+      <parent link="lidar_mount_link"/>
+      <child link="base_scan_link"/>
+      <origin xyz="0 0 ${post_height + feet_to_scan}"/>
+    </joint>
+    <link name="base_scan_link">
+      <visual name="rplidar_a1_body">
+        <geometry><mesh filename="package://romi_bot_description/meshes/sensors/rplidar_a1.stl"/></geometry>
+        <material name="lidar_black"/>
+      </visual>
+      <collision name="scanner">
+        <origin xyz="0 0 -0.002"/>
+        <geometry><cylinder radius="0.035" length="0.023"/></geometry>
+      </collision>
+      <collision name="scanner_motor">
+        <origin xyz="0.0455 0 -0.027"/>
+        <geometry><cylinder radius="0.016" length="0.027"/></geometry>
+      </collision>
+    </link>
+  </xacro:macro>
+</robot>

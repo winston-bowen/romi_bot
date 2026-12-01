@@ -1,0 +1,78 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <!-- Upper mounting surfaces above base_link, estimated from the assembled robot. -->
+  <xacro:property name="middle_deck_z" value="0.083"/>
+  <xacro:property name="top_deck_z" value="0.125"/>
+  <xacro:property name="chassis_mount_z" value="0.0245"/>
+  <xacro:property name="deck_web_thickness" value="0.0025"/>
+  <!-- Measured from the Pololu expansion plate mesh: the flat front face of the
+       10 mm rim (|y| < 8 mm), and the centre height of the front screw slots
+       below the deck surface. -->
+  <xacro:property name="deck_rim_front_x" value="0.08161"/>
+  <xacro:property name="deck_rim_slot_z" value="-0.0055"/>
+
+  <material name="romi_blue"><color rgba="0.14 0.30 0.64 1"/></material>
+  <material name="romi_abs_black"><color rgba="0.085 0.090 0.10 1"/></material>
+  <material name="romi_rubber"><color rgba="0.045 0.045 0.05 1"/></material>
+  <material name="romi_spacer"><color rgba="0.12 0.125 0.135 1"/></material>
+
+  <xacro:macro name="romi_wheel_visuals" params="roll">
+    <!-- Rim and tire from the right wheel in the Pololu assembly. -->
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="${roll} 0 0"/>
+      <geometry><mesh filename="package://romi_bot_description/meshes/wheels/romi-wheel-rim.stl"/></geometry>
+      <material name="romi_blue"/>
+    </visual>
+    <visual name="tire">
+      <origin xyz="0 0 0" rpy="${roll} 0 0"/>
+      <geometry><mesh filename="package://romi_bot_description/meshes/wheels/romi-wheel-tire.stl"/></geometry>
+      <material name="romi_rubber"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="romi_spacer" params="name x y bottom top radius:=0.003">
+    <visual name="${name}">
+      <origin xyz="${x} ${y} ${(bottom + top) / 2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${radius}" length="${top - bottom}"/></geometry>
+      <material name="romi_spacer"/>
+    </visual>
+  </xacro:macro>
+
+  <!-- Each tier uses two Pololu expansion plates. The mounting surface is the top of the 2.5 mm web. -->
+  <xacro:macro name="romi_deck" params="name z support_z">
+    <!-- RViz Jazzy uses the first visual's URDF material for uncolored geometry on a link. -->
+    <joint name="${name}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="0 0 ${z}"/>
+    </joint>
+    <link name="${name}_link">
+      <visual name="${name}_front_half">
+        <geometry><mesh filename="package://romi_bot_description/meshes/bases/romi-expansion-plate.stl"/></geometry>
+        <material name="romi_abs_black"/>
+      </visual>
+      <visual name="${name}_rear_half">
+        <origin rpy="0 0 ${pi}"/>
+        <geometry><mesh filename="package://romi_bot_description/meshes/bases/romi-expansion-plate.stl"/></geometry>
+        <material name="romi_abs_black"/>
+      </visual>
+      <collision name="${name}_plate_collision">
+        <origin xyz="0 0 ${-deck_web_thickness / 2}"/>
+        <geometry><cylinder radius="0.079" length="${deck_web_thickness}"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="${name}_posts_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_posts_link"/>
+      <origin xyz="0 0 ${support_z}"/>
+    </joint>
+    <link name="${name}_posts_link">
+      <xacro:property name="post_height" value="${z - deck_web_thickness - support_z}"/>
+      <xacro:romi_spacer name="${name}_front_left_post" x="0.05303" y="0.05303" bottom="0" top="${post_height}"/>
+      <xacro:romi_spacer name="${name}_front_right_post" x="0.05303" y="-0.05303" bottom="0" top="${post_height}"/>
+      <xacro:romi_spacer name="${name}_rear_left_post" x="-0.05303" y="0.05303" bottom="0" top="${post_height}"/>
+      <xacro:romi_spacer name="${name}_rear_right_post" x="-0.05303" y="-0.05303" bottom="0" top="${post_height}"/>
+    </link>
+  </xacro:macro>
+</robot>

@@ -1,0 +1,118 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <!-- Distances in metres. Mesh provenance and mounting assumptions are in meshes/SOURCES.md. -->
+  <material name="pcb_green"><color rgba="0.055 0.29 0.16 1"/></material>
+  <material name="pcb_charcoal"><color rgba="0.09 0.105 0.105 1"/></material>
+  <material name="electronics_black"><color rgba="0.055 0.058 0.063 1"/></material>
+  <material name="connector_metal"><color rgba="0.66 0.68 0.67 1"/></material>
+  <material name="brass"><color rgba="0.68 0.50 0.24 1"/></material>
+
+  <xacro:macro name="electronics_box" params="name xyz size material">
+    <visual name="${name}">
+      <origin xyz="${xyz}"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name="${material}"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="electronics_cylinder" params="name xyz radius length material rpy:='0 0 0'">
+    <visual name="${name}">
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
+      <material name="${material}"/>
+    </visual>
+  </xacro:macro>
+
+  <!-- Spacer centres follow the four Raspberry Pi mounting holes. -->
+  <xacro:macro name="stack_spacers" params="tier bottom top">
+    <xacro:romi_spacer name="${tier}_front_left"  x="0.0245"  y="0.019"  bottom="${bottom}" top="${top}" radius="0.0023"/>
+    <xacro:romi_spacer name="${tier}_front_right" x="0.0245"  y="-0.039" bottom="${bottom}" top="${top}" radius="0.0023"/>
+    <xacro:romi_spacer name="${tier}_rear_left"   x="-0.0245" y="0.019"  bottom="${bottom}" top="${top}" radius="0.0023"/>
+    <xacro:romi_spacer name="${tier}_rear_right"  x="-0.0245" y="-0.039" bottom="${bottom}" top="${top}" radius="0.0023"/>
+  </xacro:macro>
+
+  <xacro:macro name="romi_electronics" params="middle_z upper_z">
+    <!-- Zeee 3S 7200 mAh hardcase, fore-aft in the tray between the motors. -->
+    <xacro:property name="pack_size" value="0.138 0.046 0.037"/>
+    <joint name="battery_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="battery_link"/>
+      <origin xyz="0 0 0.0346"/>
+    </joint>
+    <link name="battery_link">
+      <visual name="zeee_3s_7200">
+        <geometry><mesh filename="package://romi_bot_description/meshes/electronics/zeee_3s_7200.dae"/></geometry>
+      </visual>
+      <collision name="hardcase">
+        <origin xyz="0 0 0.0185"/>
+        <geometry><box size="${pack_size}"/></geometry>
+      </collision>
+    </link>
+
+    <!-- The Blue and its IMU ride together on the upper plate of the isolator. -->
+    <joint name="beaglebone_isolator_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="beaglebone_isolator_link"/>
+      <origin xyz="0 0 ${middle_z}"/>
+    </joint>
+    <link name="beaglebone_isolator_link">
+      <visual name="sharegoo_isolator">
+        <geometry><mesh filename="package://romi_bot_description/meshes/electronics/sharegoo_isolator.dae"/></geometry>
+      </visual>
+    </link>
+    <joint name="beaglebone_joint" type="fixed">
+      <parent link="beaglebone_isolator_link"/>
+      <child link="beaglebone_link"/>
+      <origin xyz="0 0 0.0195"/>
+    </joint>
+    <link name="beaglebone_link">
+      <visual name="beaglebone_blue">
+        <geometry><mesh filename="package://romi_bot_description/meshes/electronics/beaglebone_blue.dae"/></geometry>
+      </visual>
+      <visual name="blue_micro_usb_to_pi_usb2">
+        <geometry><mesh filename="package://romi_bot_description/meshes/electronics/beaglebone_usb.dae"/></geometry>
+      </visual>
+      <visual name="pack_balance_adapter_to_blue_2s">
+        <geometry><mesh filename="package://romi_bot_description/meshes/electronics/beaglebone_balance_adapter.dae"/></geometry>
+      </visual>
+    </link>
+
+    <!-- Pi USB and Ethernet face +Y. The 65 mm boards centre on the Pi hole pattern. -->
+    <joint name="upper_electronics_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="upper_electronics_link"/>
+      <origin xyz="-0.033 0 ${upper_z}"/>
+    </joint>
+    <link name="upper_electronics_link">
+      <collision name="upper_stack_collision">
+        <origin xyz="-0.0028 0.0016 0.0375"/>
+        <geometry><box size="0.062 0.089 0.075"/></geometry>
+      </collision>
+
+      <xacro:stack_spacers tier="hub_mount" bottom="0" top="0.0032"/>
+      <xacro:stack_spacers tier="pi_mount" bottom="0.0048" top="0.02583"/>
+      <xacro:stack_spacers tier="ssd_mount" bottom="0.02717" top="0.0452"/>
+      <xacro:stack_spacers tier="power_mount" bottom="0.0468" top="0.0612"/>
+
+      <visual name="yahboom_usb_expander">
+        <origin xyz="0 -0.010 0.004"/>
+        <geometry><mesh filename="package://romi_bot_description/meshes/electronics/yahboom_usb_hub.dae"/></geometry>
+      </visual>
+      <visual name="raspberry_pi_5">
+        <origin xyz="0 0 0.0265"/>
+        <geometry><mesh filename="package://romi_bot_description/meshes/electronics/raspberry_pi_5.dae"/></geometry>
+      </visual>
+
+      <!-- Cooler and SSD/carrier outlines estimated from the photograph. -->
+      <xacro:electronics_box name="pi_cooler" xyz="0.00525 -0.00935 0.03348" size="0.020 0.023 0.008" material="connector_metal"/>
+      <xacro:electronics_box name="nvme_carrier" xyz="0 -0.010 0.046" size="0.056 0.065 0.0016" material="pcb_charcoal"/>
+      <xacro:electronics_box name="nvme_ssd" xyz="0 -0.010 0.049" size="0.022 0.059 0.002" material="pcb_green"/>
+      <xacro:electronics_box name="ssd_packages" xyz="0 -0.007 0.051" size="0.018 0.045 0.002" material="electronics_black"/>
+
+      <visual name="yahboom_power_distribution">
+        <origin xyz="0 -0.010 0.062"/>
+        <geometry><mesh filename="package://romi_bot_description/meshes/electronics/yahboom_pi5_power.dae"/></geometry>
+      </visual>
+    </link>
+  </xacro:macro>
+</robot>

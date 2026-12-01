@@ -1,0 +1,128 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <!-- Waveshare IMX219-83, PCB-centered frame in metres. +X faces forward,
+       +Z points toward the CSI and I2C connectors, +Y is the robot's left.
+       The stereo model uses Waveshare's nominal 60 mm optical baseline. -->
+  <xacro:property name="stereo_baseline" value="0.060"/>
+  <xacro:property name="lens_height_on_board" value="-0.00365"/>
+  <xacro:property name="lens_front_x" value="0.01626"/>
+  <xacro:property name="stereo_pcb_thickness" value="0.0016"/>
+  <!-- Inner pair of the bottom row of the board's M2 holes (from the 3D drawing).
+       These holes are screwed to the front of the deck rim. -->
+  <xacro:property name="stereo_mount_hole_y" value="0.0105"/>
+  <xacro:property name="stereo_mount_hole_z" value="-0.00995"/>
+
+  <xacro:macro name="camera_mount_screw" params="side y">
+    <!-- M2 pan head on the lens side of the PCB. -->
+    <xacro:electronics_cylinder name="${side}_mount_screw" xyz="${stereo_pcb_thickness / 2 + 0.00065} ${y} ${stereo_mount_hole_z}"
+                                radius="0.0019" length="0.0013" rpy="0 ${pi/2} 0" material="connector_metal"/>
+  </xacro:macro>
+
+  <xacro:macro name="stereo_eye" params="side name y">
+    <!-- Gazebo renders looking along +X. ROS image coordinates use +Z forward, +X right. -->
+    <joint name="${name}_to_lens" type="fixed">
+      <parent link="camera1_link"/>
+      <child link="${name}_lens"/>
+      <origin xyz="${lens_front_x} ${y} ${lens_height_on_board}"/>
+    </joint>
+    <link name="${name}_lens">
+      <collision name="${side}_lens_collision">
+        <origin xyz="${-lens_front_x / 2} 0 0" rpy="0 ${pi/2} 0"/>
+        <geometry><cylinder radius="0.007" length="${lens_front_x}"/></geometry>
+      </collision>
+    </link>
+    <joint name="${name}_optical_joint" type="fixed">
+      <parent link="${name}_lens"/>
+      <child link="${name}_optical_frame"/>
+      <origin rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+    <link name="${name}_optical_frame"/>
+
+    <xacro:if value="$(arg is_sim)"><xacro:if value="$(arg cameras)">
+      <gazebo reference="${name}_lens">
+        <sensor type="camera" name="imx219_${side}">
+          <always_on>true</always_on>
+          <update_rate>30</update_rate>
+          <!-- Gazebo uses left/right in sibling sensor topics to select the reference eye. -->
+          <topic>stereo/${side}/image_raw</topic>
+          <camera>
+            <camera_info_topic>stereo/${side}/camera_info</camera_info_topic>
+            <optical_frame_id>${name}_optical_frame</optical_frame_id>
+            <!-- Ogre2 reserves the upper two visibility bits for internal rendering. -->
+            <visibility_mask>1073741823</visibility_mask>
+            <horizontal_fov>${radians(73)}</horizontal_fov>
+            <!-- VGA pinhole approximation using the manufacturer's 73° H and 50° V angles. -->
+            <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+            <lens>
+              <intrinsics>
+                <fx>${320 / tan(radians(73)/2)}</fx><fy>${240 / tan(radians(50)/2)}</fy>
+                <cx>320</cx><cy>240</cy><s>0</s>
+              </intrinsics>
+            </lens>
+            <clip><near>0.02</near><far>300</far></clip>
+            <noise><type>gaussian</type><mean>0</mean><stddev>0.007</stddev></noise>
+          </camera>
+        </sensor>
+      </gazebo>
+    </xacro:if></xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="waveshare_stereo_camera" params="parent *origin">
+    <joint name="camera1_to_parent" type="fixed">
+      <parent link="${parent}"/>
+      <child link="camera1_link"/>
+      <xacro:insert_block name="origin"/>
+    </joint>
+    <link name="camera1_link">
+      <!-- Mesh tessellated from 0619.stp in Waveshare's IMX219-83 3D drawing:
+           https://files.waveshare.com/upload/c/cc/IMX219-83-Stereo-Camera-3D-Drawing.zip -->
+      <visual name="waveshare_imx219_83">
+        <geometry><mesh filename="package://romi_bot_description/meshes/sensors/waveshare_imx219_83.dae"/></geometry>
+      </visual>
+      <!-- Estimated path of the two CSI ribbons and four-wire I2C lead to the Pi. -->
+      <visual name="camera_wiring">
+        <geometry><mesh filename="package://romi_bot_description/meshes/sensors/imx219_wiring.dae"/></geometry>
+      </visual>
+      <xacro:camera_mount_screw side="left" y="${stereo_mount_hole_y}"/>
+      <xacro:camera_mount_screw side="right" y="${-stereo_mount_hole_y}"/>
+      <collision name="pcb_collision">
+        <geometry><box size="0.0016 0.0852 0.024"/></geometry>
+      </collision>
+    </link>
+    <xacro:stereo_eye side="left" name="camera1" y="${stereo_baseline / 2}"/>
+    <xacro:stereo_eye side="right" name="camera2" y="${-stereo_baseline / 2}"/>
+
+    <!-- ICM-20948 on the lens side, centred below the I2C socket (3D drawing and
+         product photo). With the connectors up, the datasheet axes point +X to the
+         robot's right, +Y down and +Z forward. -->
+    <joint name="stereo_imu_joint" type="fixed">
+      <parent link="camera1_link"/>
+      <child link="stereo_imu_link"/>
+      <origin xyz="0.0013 0 -0.005" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+    <link name="stereo_imu_link"/>
+    <xacro:if value="$(arg is_sim)">
+      <gazebo reference="stereo_imu_link">
+        <sensor type="imu" name="icm20948">
+          <always_on>true</always_on>
+          <update_rate>100</update_rate>
+          <topic>stereo/imu</topic>
+          <gz_frame_id>stereo_imu_link</gz_frame_id>
+          <!-- Same noise as the BeagleBone IMU. -->
+          <imu>
+            <angular_velocity>
+              <x><noise type="gaussian"><mean>0.0</mean><stddev>2e-4</stddev></noise></x>
+              <y><noise type="gaussian"><mean>0.0</mean><stddev>2e-4</stddev></noise></y>
+              <z><noise type="gaussian"><mean>0.0</mean><stddev>2e-4</stddev></noise></z>
+            </angular_velocity>
+            <linear_acceleration>
+              <x><noise type="gaussian"><mean>0.0</mean><stddev>1.7e-2</stddev></noise></x>
+              <y><noise type="gaussian"><mean>0.0</mean><stddev>1.7e-2</stddev></noise></y>
+              <z><noise type="gaussian"><mean>0.0</mean><stddev>1.7e-2</stddev></noise></z>
+            </linear_acceleration>
+          </imu>
+        </sensor>
+      </gazebo>
+    </xacro:if>
+  </xacro:macro>
+</robot>

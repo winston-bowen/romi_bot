@@ -1,0 +1,229 @@
+<?xml version="1.0" ?>
+
+<robot name="romipi" xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <!-- Load Simulated or Real Hardware Interfaces -->
+  <xacro:arg name="is_sim" default="true"/>
+  <!-- In simulation, Gazebo renders the stereo camera's two images; false
+       leaves them out, and the simulation runs faster. -->
+  <xacro:arg name="cameras" default="true"/>
+
+  <xacro:include filename="common_properties.xacro"/>
+  <xacro:include filename="romi_decks.xacro"/>
+  <xacro:include filename="romipi.gazebo.xacro"/>
+
+  <xacro:property name="base_link_mass" value="8.2573504e-01" />
+  <!-- <xacro:property name="base_link_mass" value="0.5" /> -->
+  <xacro:property name="base_link_colision_l" value="0.1635" />
+  <xacro:property name="base_link_colision_w" value="0.145" />
+  <xacro:property name="base_link_colision_h" value="0.05" />
+
+  <xacro:property name="wheel_mass" value="2.8498940e-02" />
+  <xacro:property name="wheel_width" value="0.018" />
+  <xacro:property name="wheel_radius" value="0.0345" />
+
+  <xacro:property name="caster_mass" value="0.0005" />
+  <xacro:property name="caster_colision_l" value="0.01" />
+  <xacro:property name="caster_colision_w" value="0.01" />
+  <xacro:property name="caster_colision_h" value="0.01" />
+
+  <link name="base_footprint"/>
+
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0.0315" rpy="0 0 ${pi/2}"/>
+      <mass value="${base_link_mass}" />
+      <!-- According to https://en.wikipedia.org/wiki/List_of_moments_of_inertia#List_of_3D_inertia_tensors
+      We want Ixx = (1/12) * m * (l^2 + h^2) = 0.068811253 * (0.05^2 + 0.1635^2) = 0.002011508 = 2.011508e-03
+              Iyy = (1/12) * m * (w^2 + h^2) = 0.068811253 * (0.145^2 + 0.1635^2) = 0.003286236 = 3.286236e-03
+              Izz = (1/12) * m * (w^2 + l^2) = 0.068811253 * (0.145^2 + 0.05^2) = 0.001618785 = 1.618785e-03
+              -->
+      <inertia ixx="${(1/12) * base_link_mass * (base_link_colision_l**2 + base_link_colision_h**2)}" ixy="0" ixz="0"
+               iyy="${(1/12) * base_link_mass * (base_link_colision_w**2 + base_link_colision_h**2)}" iyz="0"
+               izz="${(1/12) * base_link_mass * (base_link_colision_w**2 + base_link_colision_l**2)}" />
+    </inertial>
+    <!-- The Pololu kit assembly includes both 120:1 gearmotors and the rear ball caster. -->
+    <visual name="chassis_and_gearmotors">
+      <geometry><mesh filename="package://romi_bot_description/meshes/bases/romi_chassis.dae"/></geometry>
+    </visual>
+    <visual name="left_motor_encoder">
+      <origin xyz="0 0.03565 0.05525"/>
+      <geometry><mesh filename="package://romi_bot_description/meshes/electronics/romi_encoder.dae"/></geometry>
+    </visual>
+    <visual name="right_motor_encoder">
+      <origin xyz="0 -0.03565 0.05525" rpy="0 0 ${pi}"/>
+      <geometry><mesh filename="package://romi_bot_description/meshes/electronics/romi_encoder.dae"/></geometry>
+    </visual>
+
+    <collision>
+      <origin xyz="0.0 0.0 0.0315" rpy="0 0 0"/>
+      <geometry>
+        <box size="${base_link_colision_l} ${base_link_colision_w} ${base_link_colision_h}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <xacro:romi_deck name="middle_deck" z="${middle_deck_z}" support_z="${chassis_mount_z}"/>
+  <xacro:romi_deck name="top_deck" z="${top_deck_z}" support_z="${middle_deck_z}"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0.0 0.0 0.00" rpy="0 0 0"/>
+  </joint>
+
+  <link name="wheel_right_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="1.57 0 0"/>
+      <mass value="${wheel_mass}" />
+
+      <!-- According to https://en.wikipedia.org/wiki/List_of_moments_of_inertia#List_of_3D_inertia_tensors
+      We want Ixx = (1/12) * m * (3*r^2 + h^2) = 0.002374912 * (3 * 0.0345^2 + 0.018^2) = 0.00000925 = 9.25e-06
+              Iyy = (1/12) * m * (3*r^2 + h^2) = 0.002374912 * (3 * 0.0345^2 + 0.018^2) = 0.00000925 = 9.25e-06
+              Izz = (1/2) * m * r^2 = 0.01424947 * 0.0345^2 = 0.00001696 = 1.696e-05
+              -->
+      <inertia ixx="${(1/12) * wheel_mass * (3 * wheel_radius**2 + wheel_width**2)}" ixy="0" ixz="0"
+               iyy="${(1/12) * wheel_mass * (3 * wheel_radius**2 + wheel_width**2)}" iyz="0"
+               izz="${(1/2) * wheel_mass * wheel_radius**2}" />
+    </inertial>
+    <xacro:romi_wheel_visuals roll="0"/>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="1.57 0 0"/>
+      <geometry>
+        <cylinder length="${wheel_width}" radius="${wheel_radius}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="wheel_right_joint" type="continuous">
+    <origin xyz="0.0 -0.07 ${wheel_radius}" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="wheel_right_link"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <link name="wheel_left_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="1.57 0 0"/>
+      <mass value="${wheel_mass}" />
+
+      <!-- According to https://en.wikipedia.org/wiki/List_of_moments_of_inertia#List_of_3D_inertia_tensors
+      We want Ixx = (1/12) * m * (3*r^2 + h^2) = 0.002374912 * (3 * 0.0345^2 + 0.018^2) = 0.00000925 = 9.25e-06
+              Iyy = (1/12) * m * (3*r^2 + h^2) = 0.002374912 * (3 * 0.0345^2 + 0.018^2) = 0.00000925 = 9.25e-06
+              Izz = (1/2) * m * r^2 = 0.01424947 * 0.0345^2 = 0.00001696 = 1.696e-05
+              -->
+      <inertia ixx="${(1/12) * wheel_mass * (3 * wheel_radius**2 + wheel_width**2)}" ixy="0" ixz="0"
+               iyy="${(1/12) * wheel_mass * (3 * wheel_radius**2 + wheel_width**2)}" iyz="0"
+               izz="${(1/2) * wheel_mass * wheel_radius**2}" />
+    </inertial>
+    <xacro:romi_wheel_visuals roll="${pi}"/>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="1.57 0 0"/>
+      <geometry>
+        <cylinder length="${wheel_width}" radius="${wheel_radius}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="wheel_left_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_left_link"/>
+    <origin xyz="0.0 0.07 ${wheel_radius}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <link name="caster_front_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${caster_mass}" />
+      <!-- According to https://en.wikipedia.org/wiki/List_of_moments_of_inertia#List_of_3D_inertia_tensors
+      We want Ixx = (1/12) * m * (h^2 + l^2) = 0.000041667 * (0.01^2 + 0.01^2) = 0.000000008 = 8e-09
+              Iyy = (1/12) * m * (w^2 + l^2) = 0.000041667 * (0.01^2 + 0.01^2) = 0.000000008 = 8e-09
+              Izz = (1/12) * m * (w^2 + h^2) = 0.000041667 * (0.01^2 + 0.01^2) = 0.000000008 = 8e-09
+              -->
+      <inertia ixx="${(1/12) * caster_mass * (caster_colision_l**2 + caster_colision_h**2)}" ixy="0" ixz="0"
+               iyy="${(1/12) * caster_mass * (caster_colision_w**2 + caster_colision_h**2)}" iyz="0"
+               izz="${(1/12) * caster_mass * (caster_colision_w**2 + caster_colision_l**2)}" />
+    </inertial>
+    <visual name="front_ball_caster">
+      <geometry><mesh filename="package://romi_bot_description/meshes/wheels/romi_front_caster.dae"/></geometry>
+    </visual>
+
+    <collision>
+      <origin xyz="0.00015 0 0.0127" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.0127"/>
+      </geometry>
+      <!-- <geometry>
+        <box size="${caster_colision_l} ${caster_colision_w} ${caster_colision_h}"/>
+      </geometry> -->
+    </collision>
+  </link>
+
+  <joint name="caster_front_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_front_link"/>
+    <origin xyz="0.0441 0.0 0.0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="caster_back_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${caster_mass}" />
+      <!-- According to https://en.wikipedia.org/wiki/List_of_moments_of_inertia#List_of_3D_inertia_tensors
+      We want Ixx = (1/12) * m * (h^2 + l^2) = 0.000041667 * (0.01^2 + 0.01^2) = 0.000000008 = 8e-09
+              Iyy = (1/12) * m * (w^2 + l^2) = 0.000041667 * (0.01^2 + 0.01^2) = 0.000000008 = 8e-09
+              Izz = (1/12) * m * (w^2 + h^2) = 0.000041667 * (0.01^2 + 0.01^2) = 0.000000008 = 8e-09
+              -->
+      <inertia ixx="${(1/12) * caster_mass * (caster_colision_l**2 + caster_colision_h**2)}" ixy="0" ixz="0"
+               iyy="${(1/12) * caster_mass * (caster_colision_w**2 + caster_colision_h**2)}" iyz="0"
+               izz="${(1/12) * caster_mass * (caster_colision_w**2 + caster_colision_l**2)}" />
+    </inertial>
+    <collision>
+      <origin xyz="0.001 0 0.0127" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.0127"/>
+      </geometry>
+      <!-- <geometry>
+        <box size="${caster_colision_l} ${caster_colision_w} ${caster_colision_h}"/>
+      </geometry> -->
+    </collision>
+  </link>
+
+  <joint name="caster_back_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_back_link"/>
+    <!-- <origin xyz="-0.0441 0.0 0.0" rpy="0 0 0"/> -->
+    <origin xyz="-0.065 0.0 0.0" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:include filename="electronics.xacro"/>
+  <xacro:romi_electronics middle_z="${middle_deck_z}" upper_z="${top_deck_z}"/>
+
+  <!-- MPU-9250 on the BeagleBone Blue, on the top layer and rotated R90 in
+       BeagleBoard's layout. The passthrough reads raw registers, so /imu/out uses
+       the chip axes: +X to the robot's left, +Y to the rear, +Z up. -->
+  <link name="imu_link"/>
+  <joint name="imu_joint" type="fixed">
+    <parent link="beaglebone_link"/>
+    <child link="imu_link"/>
+    <origin xyz="-0.01397 0 0.0013" rpy="0 0 ${pi/2}"/>
+  </joint>
+
+  <!-- Estimated mounting dimensions in metres. +X is the front of the Romi. -->
+  <xacro:property name="lidar_axis_x" value="0.033"/>
+  <xacro:property name="lidar_standoff_height" value="0.0365"/>
+  <xacro:include filename="lidar.xacro"/>
+  <xacro:rplidar parent="base_link" x="${lidar_axis_x}" deck_z="${top_deck_z}"
+                 post_height="${lidar_standoff_height}"/>
+
+  <xacro:include filename="waveshare_stereo_camera.xacro"/>
+  <xacro:waveshare_stereo_camera parent="base_link">
+    <!-- The back of the PCB sits flat against the front of the upper plate's rim.
+         The board's lower M2 holes are screwed into the rim's front slots. -->
+    <origin xyz="${deck_rim_front_x + stereo_pcb_thickness / 2} 0 ${top_deck_z + deck_rim_slot_z - stereo_mount_hole_z}"/>
+  </xacro:waveshare_stereo_camera>
+
+</robot>
