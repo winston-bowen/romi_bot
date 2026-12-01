@@ -11,6 +11,7 @@
   <xacro:include filename="common_properties.xacro"/>
   <xacro:include filename="romi_decks.xacro"/>
   <xacro:include filename="romipi.gazebo.xacro"/>
+  <xacro:include filename="romipi.ros2_control.xacro"/>
 
   <xacro:property name="base_link_mass" value="8.2573504e-01" />
   <!-- <xacro:property name="base_link_mass" value="0.5" /> -->

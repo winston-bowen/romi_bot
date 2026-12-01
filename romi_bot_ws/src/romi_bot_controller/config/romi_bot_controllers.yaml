@@ -1,0 +1,47 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100 # Hz
+
+    romi_bot_controller:
+      type: diff_drive_controller/DiffDriveController
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+
+romi_bot_controller:
+  ros__parameters:
+    left_wheel_names  : ['wheel_left_joint']
+    right_wheel_names : ['wheel_right_joint']
+
+    # the wheels of romipi.urdf.xacro: radius 0.0345 m, 0.14 m apart
+    wheel_separation : 0.14
+    wheel_radius : 0.0345
+
+    publish_rate: 50.0
+    pose_covariance_diagonal : [0.001, 0.001, 1.0e-3, 1.0e-3, 1.0e-3, 0.01]
+    twist_covariance_diagonal: [0.001, 0.001, 1.0e-3, 1.0e-3, 1.0e-3, 0.01]
+
+    cmd_vel_timeout: 0.25 # s
+    base_frame_id: base_footprint
+    publish_limited_velocity: true
+
+    # odom -> base_footprint, until robot_localization takes it over
+    enable_odom_tf: true
+
+    linear:
+      x:
+        has_velocity_limits    : true
+        max_velocity           : 0.7  # m/s
+        min_velocity           : -0.7
+        has_acceleration_limits: true
+        max_acceleration       : 0.7  # m/s^2
+        min_acceleration       : -0.7
+    angular:
+      z:
+        has_velocity_limits    : true
+        max_velocity           : 8.5  # rad/s
+        min_velocity           : -8.5
+        has_acceleration_limits: true
+        max_acceleration       : 25.0  # rad/s^2
+        min_acceleration       : -25.0

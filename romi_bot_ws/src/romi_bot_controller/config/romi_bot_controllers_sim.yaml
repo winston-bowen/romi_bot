@@ -1,0 +1,6 @@
+# Simulation only, loaded by gz_ros2_control after romi_bot_controllers.yaml.
+# gz_ros2_control wants the controller manager at the physics rate:
+# small_house.world steps every 0.005 s, so 200 Hz.
+controller_manager:
+  ros__parameters:
+    update_rate: 200 # Hz

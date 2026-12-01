@@ -1,0 +1,19 @@
+# Hold button 4 (left bumper) to drive: left stick forward and back, right stick to turn.
+joy_node:
+  ros__parameters:
+    device_id: 0
+    deadzone: 0.25
+    autorepeat_rate: 10.0
+
+teleop_twist_joy_node:
+  ros__parameters:
+    publish_stamped_twist: true
+    enable_button: 4
+    axis_linear:
+      x: 1
+    scale_linear:
+      x: 0.5
+    axis_angular:
+      yaw: 3
+    scale_angular:
+      yaw: 3.0

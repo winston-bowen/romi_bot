@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<robot name="romipi" xmlns:xacro="http://ros.org/wiki/xacro">
+    <!-- The wheels through ros2_control. Simulation only for now: the real
+         robot's hardware interface comes later. -->
+    <xacro:if value="$(arg is_sim)">
+    <ros2_control name="RobotSystem" type="system">
+        <hardware>
+            <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+        </hardware>
+
+        <joint name="wheel_right_joint">
+            <command_interface name="velocity"/>
+            <state_interface name="position"/>
+            <state_interface name="velocity"/>
+        </joint>
+
+        <joint name="wheel_left_joint">
+            <command_interface name="velocity"/>
+            <state_interface name="position"/>
+            <state_interface name="velocity"/>
+        </joint>
+    </ros2_control>
+
+    <gazebo>
+      <plugin filename="libgz_ros2_control-system.so"
+              name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <robot_param>robot_description</robot_param>
+        <robot_param_node>robot_state_publisher</robot_param_node>
+        <parameters>$(find romi_bot_controller)/config/romi_bot_controllers.yaml</parameters>
+        <!-- Runs the controller manager once per physics step (see the file). -->
+        <parameters>$(find romi_bot_controller)/config/romi_bot_controllers_sim.yaml</parameters>
+      </plugin>
+    </gazebo>
+    </xacro:if>
+</robot>
