@@ -1,0 +1,9 @@
+# colcon output, made by every build
+romi_bot_ws/build/
+romi_bot_ws/install/
+romi_bot_ws/log/
+
+# Python
+__pycache__/
+*.pyc
+/.idea/*
