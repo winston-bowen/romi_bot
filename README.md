@@ -54,3 +54,12 @@ With the robot driving as above (and no slam_toolbox), start map_server and AMCL
 
 `map_name:=<folder of romi_bot_mapping/maps>` picks another map, `amcl_config:=` another parameters file.
 AMCL starts at the map's origin, where Gazebo spawns the robot; elsewhere, set the pose with RViz's 2D Pose Estimate.
+
+## Navigating
+
+With the robot found in its map as above, start nav2 and send goals with RViz's Nav2 Goal:
+
+    ros2 launch romi_bot_navigation navigation.launch.py use_sim_time:=true
+    ros2 run rviz2 rviz2 -d install/romi_bot_description/share/romi_bot_description/rviz/navigation.rviz --ros-args -p use_sim_time:=true
+
+`config/nav2_params.yaml` is nav2's stock parameter file; its header lists every change.
