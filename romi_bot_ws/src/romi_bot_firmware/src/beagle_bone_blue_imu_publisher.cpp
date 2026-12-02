@@ -59,7 +59,7 @@ private:
     {
         auto message{sensor_msgs::msg::Imu()};
         message.header.stamp = get_clock()->now();
-        message.header.frame_id = "imu_link_ekf";
+        message.header.frame_id = "imu_link";
 
         // The BeagleBone stream contains acceleration and angular velocity,
         // but no absolute orientation estimate.

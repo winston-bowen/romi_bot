@@ -1,0 +1,7 @@
+# Where the robot starts in this map, AMCL's initial pose (map frame, metres and
+# radians): the corridor's near end, centred about half a metre from its wall,
+# facing along the corridor to the far end. The Delivery Hub of
+# romi_bot_supervision's places_small_corridor.yaml is the same place.
+x: 0.0
+y: 0.0
+yaw: 1.69

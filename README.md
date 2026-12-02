@@ -97,7 +97,7 @@ With the robot found in its map as above, start nav2 and send goals with RViz's 
 ## The delivery supervisor
 
 With the simulation and nav2 up, start the supervisor and the delivery app's
-page (`demo/index.html`, served with its WebSocket by `demo/bridge.py`):
+page (`remote_supervisor/index.html`, served with its WebSocket by `remote_supervisor/bridge.py`):
 
     ros2 launch romi_bot_supervision supervision.launch.py token:=411
 
@@ -139,7 +139,18 @@ where there is a display:
 The lidar is used where `/dev/rplidar` exists (the robot's own computer);
 elsewhere everything else runs without it. `map_name:=` picks the map AMCL
 uses: `romi_bot_mapping/maps` has `small_corridor` from ros_romi_bot, in addition
-`small_house`. The delivery app only has places for `small_house` so far.
+`small_house`.
+
+AMCL starts the robot at the map's origin facing +x, unless the map's folder has
+a `start_pose.yaml`. `small_corridor`'s is its Delivery Hub, at the map's
+origin: the corridor's end, centred about half a metre from the end wall,
+facing along the corridor to the far end. Put the robot there before launching.
+
+The delivery app on the robot, with `small_corridor`'s places
+(`config/places_small_corridor.yaml`); `use_sim_time:=false` because the robot
+has no simulation clock, and on sim time the supervisor's timers never run:
+
+    ros2 launch romi_bot_supervision supervision.launch.py map_name:=small_corridor use_sim_time:=false token:=411
 
 ROS talks on the robot's Wi-Fi, `wlan0`, where the computer has one
 (`network_interface:=` names another). Cyclone DDS uses a single network

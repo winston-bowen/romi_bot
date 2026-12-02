@@ -1,0 +1,13 @@
+# Named delivery places for the small_corridor map (map frame, metres and radians).
+# The app shows these names; the supervisor turns them into navigation goals.
+# Delivery Hub is where the robot starts (the map's start_pose.yaml): the
+# corridor's near end, facing its far end. The rest are spread along the corridor,
+# each at least 0.45 m from the map's walls.
+robot_id: Rob
+places:
+  Delivery Hub: {x: 0.0, y: 0.0, yaw: 1.69}
+  Lower Hall: {x: -0.2, y: 4.0, yaw: 1.69}
+  Mid Hall: {x: -0.8, y: 7.8, yaw: 1.69}
+  Side Room: {x: -2.1, y: 10.6, yaw: 2.36}
+  Back Room: {x: -2.9, y: 13.3, yaw: 3.14}
+  Far End: {x: -1.5, y: 14.6, yaw: 1.69}

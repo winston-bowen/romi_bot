@@ -1,5 +1,6 @@
 # AMCL's parameters, for nav2_bringup's localization_launch.py. The robot starts
-# at the map's origin, as Gazebo spawns it there. likelihood_field_prob with
+# at the map's origin, as Gazebo spawns it there, unless the map's folder has a
+# start_pose.yaml (global_localization.launch.py). likelihood_field_prob with
 # beam skipping ignores what the map does not have, such as a new wall.
 amcl:
   ros__parameters:
