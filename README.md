@@ -140,3 +140,8 @@ The lidar is used where `/dev/rplidar` exists (the robot's own computer);
 elsewhere everything else runs without it. `map_name:=` picks the map AMCL
 uses: `romi_bot_mapping/maps` has `small_corridor` from ros_romi_bot, in addition
 `small_house`. The delivery app only has places for `small_house` so far.
+
+ROS talks on the robot's Wi-Fi, `wlan0`, where the computer has one
+(`network_interface:=` names another). Cyclone DDS uses a single network
+interface; left to choose, on the Pi it took the board's USB network, which
+other computers can't reach, so RViz on another computer showed nothing.

@@ -2,7 +2,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction, TimerAction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction, SetEnvironmentVariable, TimerAction
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -31,6 +31,19 @@ def lidar(context):
     )]
 
 
+def network_interface(context):
+    """Cyclone DDS on network_interface, where this computer has it (the robot's own); left to choose, Cyclone takes
+    one interface, and on the robot's Raspberry Pi that can be the board's USB network, which other computers don't reach."""
+    interface = LaunchConfiguration("network_interface").perform(context)
+    if not os.path.exists(os.path.join("/sys/class/net", interface)):
+        return [LogInfo(msg=f"No {interface} here: Cyclone DDS picks the network interface")]
+    return [SetEnvironmentVariable(
+        "CYCLONEDDS_URI",
+        f'<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="{interface}"/>'
+        "</Interfaces></General></Domain></CycloneDDS>",
+    )]
+
+
 def generate_launch_description():
     """The real robot: the wheels and IMU through the BeagleBone Blue, the lidar, the EKF, and AMCL in a map or slam_toolbox making one."""
     use_slam = LaunchConfiguration("use_slam")
@@ -54,6 +67,10 @@ def generate_launch_description():
                                           "the default is the robot's USB network, from its Raspberry Pi"),
         DeclareLaunchArgument("rviz", default_value="false",
                               description="Start RViz too (on a computer with a display)"),
+        DeclareLaunchArgument("network_interface", default_value="wlan0",
+                              description="Network interface ROS talks on, where this computer has it; "
+                                          "the default is the robot's Wi-Fi, on its Raspberry Pi"),
+        OpaqueFunction(function=network_interface),
         hardware,
         # the controllers once the controller manager is up, then the rest
         TimerAction(period=4.0, actions=[package_launch("romi_bot_controller", "controller.launch.py")]),
