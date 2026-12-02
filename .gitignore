@@ -6,4 +6,5 @@ romi_bot_ws/log/
 # Python
 __pycache__/
 *.pyc
-/.idea/*
+#IDE
+**/.idea/**

@@ -113,3 +113,30 @@ mission state comes out as JSON on `/supervision/event`. For example:
 
     ros2 topic pub --once /supervision/operator_command std_msgs/msg/String "{data: '{\"action\": \"start_mission\", \"destination\": \"Main St\"}'}"
     ros2 topic echo /supervision/event
+
+## The real robot
+
+The wheels and the IMU are the BeagleBone Blue's, through its program
+`bbblue_sensor_passthrough` (from `beagle_bone_blue_diff_robot_hw_control`),
+which must be running on the board. `romi_bot_firmware` is this end of that
+link: the ros2_control hardware interface and the IMU publisher.
+`include/motorinterface` holds a copy of the message formats the board's
+program uses; keep it in step with the board's.
+
+On the robot's Raspberry Pi, which reaches the board over the robot's USB
+network (the default address):
+
+    ros2 launch romi_bot_bringup real_robot_and_navigation.launch.py
+
+    # without nav2; use_slam:=true makes a map instead of finding the robot in one
+    ros2 launch romi_bot_bringup real_robot.launch.py
+
+From another computer, give the board's address there, and add `rviz:=true`
+where there is a display:
+
+    ros2 launch romi_bot_bringup real_robot.launch.py board_address:=10.0.0.137 rviz:=true
+
+The lidar is used where `/dev/rplidar` exists (the robot's own computer);
+elsewhere everything else runs without it. `map_name:=` picks the map AMCL
+uses: `romi_bot_mapping/maps` has `small_corridor` from ros_romi_bot, in addition
+`small_house`. The delivery app only has places for `small_house` so far.

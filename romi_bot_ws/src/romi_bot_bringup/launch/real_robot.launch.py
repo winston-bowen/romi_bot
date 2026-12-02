@@ -1,0 +1,70 @@
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction, TimerAction
+from launch.conditions import IfCondition, UnlessCondition
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def package_launch(package, launch_file, arguments=None, condition=None):
+    return IncludeLaunchDescription(
+        os.path.join(get_package_share_directory(package), "launch", launch_file),
+        launch_arguments=(arguments or {}).items(),
+        condition=condition,
+    )
+
+
+def lidar(context):
+    """rplidar_ros on /dev/rplidar, where this computer has one (the robot's own); started again if it stops."""
+    if not os.path.exists("/dev/rplidar"):
+        return [LogInfo(msg="No /dev/rplidar here: running without the lidar")]
+    return [Node(
+        package="rplidar_ros",
+        executable="rplidar_composition",
+        name="rplidar_node",
+        parameters=[os.path.join(get_package_share_directory("romi_bot_bringup"), "config", "rplidar_a1.yaml")],
+        output="screen",
+        respawn=True,
+        respawn_delay=2.0,
+    )]
+
+
+def generate_launch_description():
+    """The real robot: the wheels and IMU through the BeagleBone Blue, the lidar, the EKF, and AMCL in a map or slam_toolbox making one."""
+    use_slam = LaunchConfiguration("use_slam")
+    wall_time = {"use_sim_time": "false"}
+
+    hardware = package_launch(
+        "romi_bot_firmware", "hardware_interface.launch.py", {"board_address": LaunchConfiguration("board_address")}
+    )
+    rviz = Node(
+        package="rviz2",
+        executable="rviz2",
+        arguments=["-d", os.path.join(get_package_share_directory("romi_bot_description"), "rviz", "mapping.rviz")],
+        output="screen",
+        condition=IfCondition(LaunchConfiguration("rviz")),
+    )
+    return LaunchDescription([
+        DeclareLaunchArgument("use_slam", default_value="false",
+                              description="true: make a map with slam_toolbox; false: AMCL in map_name's map"),
+        DeclareLaunchArgument("board_address", default_value="192.168.6.2",
+                              description="IPv4 address of the BeagleBone Blue as this computer reaches it; "
+                                          "the default is the robot's USB network, from its Raspberry Pi"),
+        DeclareLaunchArgument("rviz", default_value="false",
+                              description="Start RViz too (on a computer with a display)"),
+        hardware,
+        # the controllers once the controller manager is up, then the rest
+        TimerAction(period=4.0, actions=[package_launch("romi_bot_controller", "controller.launch.py")]),
+        TimerAction(period=10.0, actions=[
+            package_launch("romi_bot_controller", "teleop.launch.py", wall_time),
+            package_launch("romi_bot_localization", "local_localization.launch.py", wall_time),
+            OpaqueFunction(function=lidar),
+        ]),
+        TimerAction(period=20.0, actions=[
+            package_launch("romi_bot_localization", "global_localization.launch.py", wall_time, UnlessCondition(use_slam)),
+            package_launch("romi_bot_mapping", "slam.launch.py", wall_time, IfCondition(use_slam)),
+            rviz,
+        ]),
+    ])

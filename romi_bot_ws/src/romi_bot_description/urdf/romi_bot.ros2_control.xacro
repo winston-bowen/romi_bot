@@ -1,12 +1,19 @@
 <?xml version="1.0"?>
 <robot name="romi_bot" xmlns:xacro="http://ros.org/wiki/xacro">
-    <!-- The wheels through ros2_control. Simulation only for now: the real
-         robot's hardware interface comes later. -->
-    <xacro:if value="$(arg is_sim)">
+    <!-- The wheels through ros2_control: Gazebo's in simulation, the real
+         ones through the program on the BeagleBone Blue otherwise. -->
     <ros2_control name="RobotSystem" type="system">
+        <xacro:if value="$(arg is_sim)">
         <hardware>
             <plugin>gz_ros2_control/GazeboSimSystem</plugin>
         </hardware>
+        </xacro:if>
+        <xacro:unless value="$(arg is_sim)">
+        <hardware>
+            <plugin>romi_bot_firmware/RomiBotInterface</plugin>
+            <param name="board_address">$(arg board_address)</param>
+        </hardware>
+        </xacro:unless>
 
         <joint name="wheel_right_joint">
             <command_interface name="velocity"/>
@@ -21,6 +28,7 @@
         </joint>
     </ros2_control>
 
+    <xacro:if value="$(arg is_sim)">
     <gazebo>
       <plugin filename="libgz_ros2_control-system.so"
               name="gz_ros2_control::GazeboSimROS2ControlPlugin">

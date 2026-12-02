@@ -4,6 +4,9 @@
 
   <!-- Load Simulated or Real Hardware Interfaces -->
   <xacro:arg name="is_sim" default="true"/>
+  <!-- Where the program on the BeagleBone Blue listens, as this computer
+       reaches it: the real robot's wheels and IMU. -->
+  <xacro:arg name="board_address" default="192.168.6.2"/>
   <!-- In simulation, Gazebo renders the stereo camera's two images; false
        leaves them out, and the simulation runs faster. -->
   <xacro:arg name="cameras" default="true"/>
