@@ -3,6 +3,17 @@ Differential drive land rover
 
 ROS 2 Jazzy workspace in `romi_bot_ws`; its packages go in `romi_bot_ws/src`.
 
+## Development container
+
+Everything here is built and run in the ROS 2 Jazzy container of
+[ros2_docker_env](https://github.com/winston-bowen/ros2_docker_env), which has
+ROS 2, Gazebo, nav2, ros2_control and the other packages these launches use:
+
+    docker pull ghcr.io/winston-bowen/ros2_docker_env:desktop_jazzy
+
+Run it as its README shows (display, GPU and this repository mounted), and
+build inside it.
+
 ## Building
 
 From `romi_bot_ws`, and again after any change:
