@@ -1,0 +1,9 @@
+<library path="romi_bot_firmware">
+    <class name="romi_bot_firmware/RomiBotInterface"
+           type="romi_bot_firmware::RomiBotInterface"
+           base_class_type="hardware_interface::SystemInterface">
+           <description>
+                RomiBot hardware interface
+           </description>
+    </class>
+</library>
