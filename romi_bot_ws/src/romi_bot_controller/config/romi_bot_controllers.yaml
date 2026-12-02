@@ -14,9 +14,10 @@ romi_bot_controller:
     left_wheel_names  : ['wheel_left_joint']
     right_wheel_names : ['wheel_right_joint']
 
-    # the wheels of romi_bot.urdf.xacro: radius 0.0345 m, 0.14 m apart
-    wheel_separation : 0.14
-    wheel_radius : 0.0345
+    # the real robot's measured wheels (romi_bot_controllers_sim.yaml sets the
+    # model's for simulation)
+    wheel_separation : 0.125
+    wheel_radius : 0.03254375
 
     publish_rate: 50.0
     pose_covariance_diagonal : [0.001, 0.001, 1.0e-3, 1.0e-3, 1.0e-3, 0.01]

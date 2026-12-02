@@ -4,3 +4,10 @@
 controller_manager:
   ros__parameters:
     update_rate: 200 # Hz
+
+# Gazebo's wheels are the model's (romi_bot.urdf.xacro): radius 0.0345 m,
+# 0.14 m apart, not the real robot's measured ones
+romi_bot_controller:
+  ros__parameters:
+    wheel_separation: 0.14
+    wheel_radius: 0.0345
