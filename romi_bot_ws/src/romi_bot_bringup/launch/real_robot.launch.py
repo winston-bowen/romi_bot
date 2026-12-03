@@ -1,3 +1,4 @@
+import glob
 import os
 
 from ament_index_python.packages import get_package_share_directory
@@ -5,7 +6,8 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction, SetEnvironmentVariable, TimerAction
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
+from launch_ros.actions import ComposableNodeContainer, Node
+from launch_ros.descriptions import ComposableNode
 
 
 def package_launch(package, launch_file, arguments=None, condition=None):
@@ -28,6 +30,38 @@ def lidar(context):
         output="screen",
         respawn=True,
         respawn_delay=2.0,
+    )]
+
+
+def cameras(context):
+    """camera_ros for the stereo camera's two IMX219s, where this computer has them (the robot's own): camera1 is the
+    left eye, libcamera's camera 1, and camera2 the right, camera 0. Both in one process: a camera_ros process that
+    starts resets the other camera's image flips."""
+    if len(glob.glob("/sys/bus/i2c/drivers/imx219/*-0010")) < 2:
+        return [LogInfo(msg="No stereo camera here: running without the cameras")]
+
+    def eye(name, camera):
+        return ComposableNode(
+            package="camera_ros",
+            plugin="camera::CameraNode",
+            name=name,
+            parameters=[{
+                "camera": camera,
+                # the whole sensor, binned, scaled to 640x480 at 15 frames per second
+                "sensor_mode": "1640:1232",
+                "width": 640,
+                "height": 480,
+                "FrameDurationLimits": [66667, 66667],
+                "frame_id": f"{name}_optical_frame",
+            }],
+        )
+    return [ComposableNodeContainer(
+        name="stereo_camera_container",
+        namespace="",
+        package="rclcpp_components",
+        executable="component_container",
+        composable_node_descriptions=[eye("camera1", 1), eye("camera2", 0)],
+        output="screen",
     )]
 
 
@@ -78,6 +112,7 @@ def generate_launch_description():
             package_launch("romi_bot_controller", "teleop.launch.py", wall_time),
             package_launch("romi_bot_localization", "local_localization.launch.py", wall_time),
             OpaqueFunction(function=lidar),
+            OpaqueFunction(function=cameras),
         ]),
         TimerAction(period=20.0, actions=[
             package_launch("romi_bot_localization", "global_localization.launch.py", wall_time, UnlessCondition(use_slam)),

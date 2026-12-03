@@ -101,6 +101,10 @@ page (`remote_supervisor/index.html`, served with its WebSocket by `remote_super
 
     ros2 launch romi_bot_supervision supervision.launch.py token:=411
 
+When the robot stops and asks for help, the Context-Rich Alert also shows
+what its left camera saw when it got stuck, before nav2's recoveries turned
+it (`/camera1/image_raw`, the supervisor's `camera_topic`).
+
 Open http://localhost:8765/?token=411 and press Connect. Any text works as the
 token; without one, anyone on the network can command the robot. `port:=`
 changes the port.
@@ -137,7 +141,11 @@ where there is a display:
     ros2 launch romi_bot_bringup real_robot.launch.py board_address:=10.0.0.137 rviz:=true
 
 The lidar is used where `/dev/rplidar` exists (the robot's own computer);
-elsewhere everything else runs without it. `map_name:=` picks the map AMCL
+elsewhere everything else runs without it. Likewise the stereo camera, where
+the computer has its two IMX219s: `/camera1` is the left eye and `/camera2` the
+right, 640×480 at 15 frames per second (`camera_ros`). On the Pi they need
+Raspberry Pi's own libcamera, which ros2_docker_env's Raspberry Pi image builds,
+and the container run with `-v /run/udev:/run/udev:ro`. `map_name:=` picks the map AMCL
 uses: `romi_bot_mapping/maps` has `small_corridor` from ros_romi_bot, in addition
 `small_house`.
 

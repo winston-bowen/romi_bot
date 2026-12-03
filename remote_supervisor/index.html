@@ -61,6 +61,7 @@
       padding-left: 10px;
       margin-top: 8px;
     }
+    .snapshot { max-width: 100%; margin-top: 8px; }
     .hidden { display: none; }
     .meta { color: lightgray; font-size: 0.9rem; margin-top: 6px; }
   </style>
@@ -93,6 +94,7 @@
     <div id="alertBox" class="alert-banner hidden">
       <div id="alertTitle"><strong>Intervention Required</strong></div>
       <div id="contextDetails" class="meta"></div>
+      <img id="snapshot" class="snapshot hidden" alt="What the robot's camera saw when it stopped">
     </div>
   </div>
 
@@ -129,6 +131,7 @@
     var currentState = null;
     var lastAlertAt = null;
     var logs = [];
+    var shownSnapshot = null;
 
     // when the bridge served this page, connect back to it: same host and port, wss on https,
     // and the access token from the page's own ?token=
@@ -247,6 +250,15 @@
           contextDetails.textContent = "Navigation requires operator intervention.";
         }
       }
+
+      // what the robot's camera saw when it stopped, with the context-rich alert
+      var snapshot = document.getElementById("snapshot");
+      var showSnapshot = needsAlert && mode === "context_rich" && !!currentState.snapshot;
+      if (showSnapshot && shownSnapshot !== currentState.snapshot) {
+        shownSnapshot = currentState.snapshot;
+        snapshot.src = "data:image/jpeg;base64," + shownSnapshot;
+      }
+      snapshot.classList.toggle("hidden", !showSnapshot);
     }
 
     function fillSelect(id, names) {

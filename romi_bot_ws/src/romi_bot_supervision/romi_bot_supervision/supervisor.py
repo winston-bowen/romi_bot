@@ -7,22 +7,27 @@ as JSON on /supervision/event (std_msgs/String). Takes the operator's commands, 
 and abort_mission. The robot, not the app, is the source of truth for the state.
 
 States: idle, navigation, autonomous_recovery, waiting_for_intervention, assisted_recovery,
-cancellation, delivered.
+cancellation, delivered. While waiting for the operator, the state also carries what the camera
+saw when the robot got stuck (snapshot: a JPEG in base64).
 """
+import base64
 import json
 import math
 import signal
 import time
 
+import cv2
 import rclpy
 import yaml
 from action_msgs.msg import GoalStatus
+from cv_bridge import CvBridge
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav2_msgs.action import NavigateToPose
 from rclpy.action import ActionClient
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import Image
 from std_msgs.msg import String
 
 # nav2 error codes (FollowPath 1xx, ComputePathToPose 2xx) in words for the operator
@@ -60,6 +65,8 @@ class DeliverySupervisor(Node):
         self.declare_parameter("frame_id", "map")
         # seconds nav2 may keep recovering without the robot getting closer before the operator is asked
         self.declare_parameter("no_progress_timeout", 60.0)
+        # the camera whose frame goes to the operator with an alert: the stereo camera's left eye
+        self.declare_parameter("camera_topic", "/camera1/image_raw")
         places_file = self.get_parameter("places_file").value
         self.frame_id = self.get_parameter("frame_id").value
         with open(places_file) as places_yaml:
@@ -73,6 +80,7 @@ class DeliverySupervisor(Node):
             "location": "unknown",
             "destination": None,
             "failure_reason": None,
+            "snapshot": None,
             "destinations": list(self.places),
             "alt_destinations": list(self.places),
             "last_ack": "Ready",
@@ -90,6 +98,11 @@ class DeliverySupervisor(Node):
         self.recoveries_at_progress = 0
         # what the current goal is doing, without the recovery count (e.g. "Retrying delivery to X")
         self.goal_status = ""
+        self.cv_bridge = CvBridge()
+        self.snapshot_subscription = None
+        self.snapshot_timeout = None
+        # the camera's frame from when the robot got stuck on the current goal, for the operator's alert
+        self.stuck_snapshot = None
 
         self.navigate = ActionClient(self, NavigateToPose, "navigate_to_pose")
         # transient local, so a bridge that starts later still gets the latest state
@@ -107,6 +120,8 @@ class DeliverySupervisor(Node):
     def update(self, **changes):
         self.state.update(changes)
         self.state["alt_destinations"] = [name for name in self.places if name != self.state["destination"]]
+        if self.state["state"] != "waiting_for_intervention":
+            self.state["snapshot"] = None
         self.publish_event()
 
     def publish_event(self):
@@ -184,6 +199,7 @@ class DeliverySupervisor(Node):
         self.progress_time = self.seconds_now()
         self.recoveries_at_progress = 0
         self.goal_status = mission_status
+        self.stuck_snapshot = None
         self.update(state=state, mission_status=mission_status)
 
         if not self.navigate.wait_for_server(timeout_sec=2.0):
@@ -219,6 +235,9 @@ class DeliverySupervisor(Node):
         distance = feedback.distance_remaining
         destination = self.state["destination"]
         if feedback.number_of_recoveries > self.recoveries_seen:
+            # a recovery starts: the camera still faces what stopped the robot, before nav2's recoveries turn it
+            if self.state["state"] == "navigation" or self.recoveries_seen == 0:
+                self.take_snapshot()
             self.recoveries_seen = feedback.number_of_recoveries
             self.distance_at_recovery = distance if distance > 0.0 else None
             if self.state["state"] == "assisted_recovery":
@@ -280,7 +299,47 @@ class DeliverySupervisor(Node):
         self.goal_handle = None
         self.update(state="waiting_for_intervention",
                     mission_status=f"Stuck on the way to {self.state['destination']}",
-                    failure_reason=f"Autonomous recovery failed: {reason}")
+                    failure_reason=f"Autonomous recovery failed: {reason}",
+                    snapshot=self.stuck_snapshot)
+        if self.stuck_snapshot is None:  # it failed without recovering first: what the camera sees now
+            self.take_snapshot()
+
+    # --- camera ---
+
+    def take_snapshot(self):
+        """The camera's next frame, as a JPEG in base64, kept for the operator's alert and shown with it when the
+        robot is waiting for the operator; none if no frame comes in 3 s."""
+        self.stop_snapshot()
+        number = self.goal_number
+
+        def on_image(msg):
+            if self.snapshot_subscription is None:  # a frame came already, or the wait ended
+                return
+            self.stop_snapshot()
+            if number != self.goal_number:
+                return
+            image = self.cv_bridge.imgmsg_to_cv2(msg, "bgr8")
+            encoded, jpeg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 80])
+            if not encoded:
+                return
+            self.stuck_snapshot = base64.b64encode(jpeg.tobytes()).decode("ascii")
+            if self.state["state"] == "waiting_for_intervention":
+                self.update(snapshot=self.stuck_snapshot)
+
+        camera_topic = self.get_parameter("camera_topic").value
+        # reliable from a reliable camera: a frame is hundreds of kilobytes, and best effort drops all of it
+        # for one lost fragment
+        reliable_if_available = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_AVAILABLE)
+        self.snapshot_subscription = self.create_subscription(Image, camera_topic, on_image, reliable_if_available)
+        self.snapshot_timeout = self.create_timer(3.0, self.stop_snapshot)
+
+    def stop_snapshot(self):
+        if self.snapshot_subscription is not None:
+            self.destroy_subscription(self.snapshot_subscription)
+            self.snapshot_subscription = None
+        if self.snapshot_timeout is not None:
+            self.destroy_timer(self.snapshot_timeout)
+            self.snapshot_timeout = None
 
 
 def main():
