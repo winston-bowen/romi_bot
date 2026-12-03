@@ -61,7 +61,11 @@
       padding-left: 10px;
       margin-top: 8px;
     }
-    .snapshot { max-width: 100%; margin-top: 8px; }
+    .pictures { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; align-items: flex-start; }
+    .pictures figure { margin: 0; max-width: 100%; }
+    .pictures img { display: block; max-width: 100%; max-height: 420px; }
+    .pictures figcaption { color: lightgray; font-size: 0.9rem; margin-top: 4px; }
+    .swatch { display: inline-block; width: 0.8em; height: 0.8em; margin: 0 4px 0 10px; border-radius: 2px; }
     .hidden { display: none; }
     .meta { color: lightgray; font-size: 0.9rem; margin-top: 6px; }
   </style>
@@ -94,7 +98,24 @@
     <div id="alertBox" class="alert-banner hidden">
       <div id="alertTitle"><strong>Intervention Required</strong></div>
       <div id="contextDetails" class="meta"></div>
-      <img id="snapshot" class="snapshot hidden" alt="What the robot's camera saw when it stopped">
+      <div id="pictures" class="hidden">
+        <div class="pictures">
+          <figure id="situationFigure">
+            <img id="situationMap" alt="Map of where the robot got stuck, its path and what blocks it">
+            <!-- the colours of romi_bot_supervision's situation_map.py -->
+            <figcaption>
+              <span class="swatch" style="background: rgb(46, 139, 87); margin-left: 0;"></span>Robot
+              <span class="swatch" style="background: rgb(65, 105, 225);"></span>Path when it got stuck
+              <span class="swatch" style="background: rgb(150, 190, 240);"></span>First planned path
+              <span class="swatch" style="background: rgb(160, 32, 160);"></span>Destination<br>
+              <span class="swatch" style="background: rgb(220, 0, 30); margin-left: 0;"></span>Blocking the path
+              <span class="swatch" style="background: rgb(255, 140, 0);"></span>Not on the map
+              <span class="swatch" style="background: rgb(40, 40, 40);"></span>Wall
+            </figcaption>
+          </figure>
+        </div>
+        <div id="snapshots" class="pictures"></div>
+      </div>
     </div>
   </div>
 
@@ -131,7 +152,7 @@
     var currentState = null;
     var lastAlertAt = null;
     var logs = [];
-    var shownSnapshot = null;
+    var shownPictures = null;
 
     // when the bridge served this page, connect back to it: same host and port, wss on https,
     // and the access token from the page's own ?token=
@@ -251,14 +272,28 @@
         }
       }
 
-      // what the robot's camera saw when it stopped, with the context-rich alert
-      var snapshot = document.getElementById("snapshot");
-      var showSnapshot = needsAlert && mode === "context_rich" && !!currentState.snapshot;
-      if (showSnapshot && shownSnapshot !== currentState.snapshot) {
-        shownSnapshot = currentState.snapshot;
-        snapshot.src = "data:image/jpeg;base64," + shownSnapshot;
+      // the map of where it got stuck and what its camera saw there, with the context-rich alert
+      var snapshots = currentState.snapshots || [];
+      var showPictures = needsAlert && mode === "context_rich" && (!!currentState.situation_map || snapshots.length > 0);
+      var pictures = JSON.stringify([currentState.situation_map, snapshots]);
+      if (showPictures && shownPictures !== pictures) {
+        shownPictures = pictures;
+        document.getElementById("situationFigure").classList.toggle("hidden", !currentState.situation_map);
+        if (currentState.situation_map) {
+          document.getElementById("situationMap").src = "data:image/png;base64," + currentState.situation_map;
+        }
+        document.getElementById("snapshots").replaceChildren(...snapshots.map(function (snapshot) {
+          var figure = document.createElement("figure");
+          var image = document.createElement("img");
+          image.src = "data:image/jpeg;base64," + snapshot.jpeg;
+          image.alt = "What the robot's camera saw: " + snapshot.caption;
+          var caption = document.createElement("figcaption");
+          caption.textContent = snapshot.caption;
+          figure.append(image, caption);
+          return figure;
+        }));
       }
-      snapshot.classList.toggle("hidden", !showSnapshot);
+      document.getElementById("pictures").classList.toggle("hidden", !showPictures);
     }
 
     function fillSelect(id, names) {

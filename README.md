@@ -101,9 +101,15 @@ page (`remote_supervisor/index.html`, served with its WebSocket by `remote_super
 
     ros2 launch romi_bot_supervision supervision.launch.py token:=411
 
-When the robot stops and asks for help, the Context-Rich Alert also shows
-what its left camera saw when it got stuck, before nav2's recoveries turned
-it (`/camera1/image_raw`, the supervisor's `camera_topic`).
+When the robot stops and asks for help, the Context-Rich Alert also shows:
+
+- a map of where it got stuck: the path it first planned, the one it was
+  following then, and what the lidar sees that isn't on the map, in red where
+  that blocks either path. The lidar sees only the side facing it, at its own
+  height.
+- what its left camera saw then, and after each of nav2's recovery moves (spins
+  and backing up), up to five photos (`/camera1/image_raw`, the supervisor's
+  `camera_topic`). With `cameras:=false` there is only the map.
 
 Open http://localhost:8765/?token=411 and press Connect. Any text works as the
 token; without one, anyone on the network can command the robot. `port:=`

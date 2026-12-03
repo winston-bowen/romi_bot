@@ -8,7 +8,8 @@ and abort_mission. The robot, not the app, is the source of truth for the state.
 
 States: idle, navigation, autonomous_recovery, waiting_for_intervention, assisted_recovery,
 cancellation, delivered. While waiting for the operator, the state also carries what the camera
-saw when the robot got stuck (snapshot: a JPEG in base64).
+saw when the robot got stuck and after each of nav2's recovery moves (snapshots: captions and JPEGs
+in base64), and a map of where it got stuck (situation_map: a PNG in base64).
 """
 import base64
 import json
@@ -17,18 +18,25 @@ import signal
 import time
 
 import cv2
+import numpy as np
 import rclpy
 import yaml
 from action_msgs.msg import GoalStatus
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav2_msgs.action import NavigateToPose
+from nav2_msgs.msg import BehaviorTreeLog
+from nav_msgs.msg import OccupancyGrid, Path
 from rclpy.action import ActionClient
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from sensor_msgs.msg import Image
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from rclpy.time import Time
+from sensor_msgs.msg import Image, LaserScan
 from std_msgs.msg import String
+from tf2_ros import Buffer, TransformListener
+
+from romi_bot_supervision.situation_map import draw_situation_map
 
 # nav2 error codes (FollowPath 1xx, ComputePathToPose 2xx) in words for the operator
 ERROR_TEXT = {
@@ -56,6 +64,13 @@ ERROR_TEXT = {
 PROGRESS_AFTER_RECOVERY = 0.3
 ACTIVE_STATES = ("navigation", "autonomous_recovery", "assisted_recovery", "waiting_for_intervention")
 STARTABLE_STATES = ("idle", "delivered", "cancellation")
+# nav2's recoveries that move the robot, as its behavior tree names them; the camera sees something else after each
+RECOVERY_MOVES = ("Spin", "BackUp")
+MAX_SNAPSHOTS = 5
+
+
+def yaw_of(orientation):
+    return 2.0 * math.atan2(orientation.z, orientation.w)  # the robot only turns about z
 
 
 class DeliverySupervisor(Node):
@@ -67,6 +82,7 @@ class DeliverySupervisor(Node):
         self.declare_parameter("no_progress_timeout", 60.0)
         # the camera whose frame goes to the operator with an alert: the stereo camera's left eye
         self.declare_parameter("camera_topic", "/camera1/image_raw")
+        self.declare_parameter("scan_topic", "/scan")
         places_file = self.get_parameter("places_file").value
         self.frame_id = self.get_parameter("frame_id").value
         with open(places_file) as places_yaml:
@@ -80,7 +96,8 @@ class DeliverySupervisor(Node):
             "location": "unknown",
             "destination": None,
             "failure_reason": None,
-            "snapshot": None,
+            "snapshots": [],
+            "situation_map": None,
             "destinations": list(self.places),
             "alt_destinations": list(self.places),
             "last_ack": "Ready",
@@ -101,8 +118,19 @@ class DeliverySupervisor(Node):
         self.cv_bridge = CvBridge()
         self.snapshot_subscription = None
         self.snapshot_timeout = None
-        # the camera's frame from when the robot got stuck on the current goal, for the operator's alert
-        self.stuck_snapshot = None
+        # for the operator's alert, from when the robot got stuck on the current goal: the camera's frames, the first
+        # from then and the others after recovery moves; nav2's path; and the robot's pose with the lidar's points
+        self.stuck_snapshots = []
+        self.stuck_path = None
+        self.stuck_scan = None
+        self.scan_subscription = None
+        self.scan_timeout = None
+        self.tf_listener = None
+        self.map = None
+        self.path = None  # nav2's latest for the current goal
+        self.first_path = None  # its first to the current destination, kept over the operator's retries
+        self.robot_pose = None  # x, y, yaw, from nav2's feedback
+        self.first_snapshot_pose = None
 
         self.navigate = ActionClient(self, NavigateToPose, "navigate_to_pose")
         # transient local, so a bridge that starts later still gets the latest state
@@ -110,6 +138,10 @@ class DeliverySupervisor(Node):
             String, "/supervision/event", QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.create_subscription(String, "/supervision/operator_command", self.on_command, 10)
         self.create_subscription(PoseWithCovarianceStamped, "/amcl_pose", self.on_pose, 10)
+        self.create_subscription(OccupancyGrid, "/map", self.on_map,
+                                 QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.create_subscription(Path, "/plan", self.on_path, 1)
+        self.create_subscription(BehaviorTreeLog, "/behavior_tree_log", self.on_behavior_tree_log, 10)
         # a heartbeat, so the app sees the robot is alive even when nothing changes
         self.create_timer(1.0, self.publish_event)
         self.publish_event()
@@ -121,7 +153,8 @@ class DeliverySupervisor(Node):
         self.state.update(changes)
         self.state["alt_destinations"] = [name for name in self.places if name != self.state["destination"]]
         if self.state["state"] != "waiting_for_intervention":
-            self.state["snapshot"] = None
+            self.state["snapshots"] = []
+            self.state["situation_map"] = None
         self.publish_event()
 
     def publish_event(self):
@@ -153,6 +186,7 @@ class DeliverySupervisor(Node):
             elif destination not in self.places:
                 self.reject(action, f"unknown destination {destination!r}")
             else:
+                self.first_path = None
                 self.update(destination=destination, failure_reason=None, last_ack=f"Starting delivery to {destination}")
                 self.send_goal("navigation", f"Delivering to {destination}")
         elif action == "retry_goal":
@@ -167,6 +201,7 @@ class DeliverySupervisor(Node):
             elif destination not in self.places:
                 self.reject(action, f"unknown destination {destination!r}")
             else:
+                self.first_path = None
                 self.update(destination=destination, failure_reason=None, last_ack=f"Rerouting to {destination}")
                 self.send_goal("assisted_recovery", f"Rerouting to {destination}")
         elif action == "abort_mission":
@@ -199,7 +234,9 @@ class DeliverySupervisor(Node):
         self.progress_time = self.seconds_now()
         self.recoveries_at_progress = 0
         self.goal_status = mission_status
-        self.stuck_snapshot = None
+        self.path = None
+        self.robot_pose = None
+        self.forget_stuck()
         self.update(state=state, mission_status=mission_status)
 
         if not self.navigate.wait_for_server(timeout_sec=2.0):
@@ -233,11 +270,13 @@ class DeliverySupervisor(Node):
             return
         feedback = msg.feedback
         distance = feedback.distance_remaining
+        pose = feedback.current_pose.pose
+        self.robot_pose = (pose.position.x, pose.position.y, yaw_of(pose.orientation))
         destination = self.state["destination"]
         if feedback.number_of_recoveries > self.recoveries_seen:
             # a recovery starts: the camera still faces what stopped the robot, before nav2's recoveries turn it
             if self.state["state"] == "navigation" or self.recoveries_seen == 0:
-                self.take_snapshot()
+                self.record_stuck()
             self.recoveries_seen = feedback.number_of_recoveries
             self.distance_at_recovery = distance if distance > 0.0 else None
             if self.state["state"] == "assisted_recovery":
@@ -300,15 +339,125 @@ class DeliverySupervisor(Node):
         self.update(state="waiting_for_intervention",
                     mission_status=f"Stuck on the way to {self.state['destination']}",
                     failure_reason=f"Autonomous recovery failed: {reason}",
-                    snapshot=self.stuck_snapshot)
-        if self.stuck_snapshot is None:  # it failed without recovering first: what the camera sees now
-            self.take_snapshot()
+                    snapshots=list(self.stuck_snapshots),
+                    situation_map=self.situation_map())
+        if not self.stuck_snapshots and self.stuck_scan is None:  # it failed without recovering first: what it sees now
+            self.record_stuck()
 
-    # --- camera ---
+    # --- what the operator sees with an alert ---
+
+    def on_map(self, msg):
+        self.map = msg
+
+    def on_path(self, msg):
+        self.path = np.array([[pose.pose.position.x, pose.pose.position.y] for pose in msg.poses]).reshape(-1, 2)
+        if self.first_path is None:
+            self.first_path = self.path
+
+    def on_behavior_tree_log(self, msg):
+        if self.state["state"] not in ("autonomous_recovery", "assisted_recovery") or not self.stuck_snapshots:
+            return
+        for change in msg.event_log:
+            if (change.node_name in RECOVERY_MOVES and change.current_status == "SUCCESS"
+                    and len(self.stuck_snapshots) < MAX_SNAPSHOTS):
+                self.take_snapshot()
+
+    def forget_stuck(self):
+        self.stop_snapshot()
+        self.stop_scan()
+        self.stuck_snapshots = []
+        self.stuck_path = None
+        self.stuck_scan = None
+        self.first_snapshot_pose = None
+
+    def record_stuck(self):
+        self.forget_stuck()
+        self.stuck_path = self.path
+        self.take_snapshot()
+        self.take_scan()
+
+    def take_scan(self):
+        """The robot's pose and the lidar's points in the map, for the operator's map; none if they don't come in 3 s."""
+        # only while it is needed: the transforms come at a high rate
+        buffer = Buffer()
+        self.tf_listener = TransformListener(buffer, self)
+        previous_scan = None
+
+        def on_scan(msg):
+            nonlocal previous_scan
+            if self.scan_subscription is None:
+                return
+            # the transforms for a scan come just after it, so the one before is used
+            scan, previous_scan = previous_scan, msg
+            if scan is None:
+                return
+            time = Time.from_msg(scan.header.stamp)
+            if not (buffer.can_transform(self.frame_id, scan.header.frame_id, time)
+                    and buffer.can_transform(self.frame_id, "base_footprint", time)):
+                return
+            lidar = buffer.lookup_transform(self.frame_id, scan.header.frame_id, time).transform
+            robot = buffer.lookup_transform(self.frame_id, "base_footprint", time).transform
+            self.stop_scan()
+            ranges = np.array(scan.ranges)
+            angles = scan.angle_min + np.arange(len(ranges)) * scan.angle_increment + yaw_of(lidar.rotation)
+            seen = np.isfinite(ranges) & (ranges >= scan.range_min) & (ranges <= scan.range_max)
+            points = np.column_stack([lidar.translation.x + ranges[seen] * np.cos(angles[seen]),
+                                      lidar.translation.y + ranges[seen] * np.sin(angles[seen])])
+            self.stuck_scan = ((robot.translation.x, robot.translation.y, yaw_of(robot.rotation)), points)
+            if self.state["state"] == "waiting_for_intervention":
+                self.update(situation_map=self.situation_map())
+
+        self.scan_subscription = self.create_subscription(
+            LaserScan, self.get_parameter("scan_topic").value, on_scan, qos_profile_sensor_data)
+        self.scan_timeout = self.create_timer(3.0, self.stop_scan)
+
+    def stop_scan(self):
+        if self.scan_subscription is not None:
+            self.destroy_subscription(self.scan_subscription)
+            self.scan_subscription = None
+        if self.scan_timeout is not None:
+            self.destroy_timer(self.scan_timeout)
+            self.scan_timeout = None
+        if self.tf_listener is not None:
+            self.tf_listener.unregister()
+            self.tf_listener = None
+
+    def situation_map(self):
+        if self.map is None or self.stuck_scan is None:
+            return None
+        robot, points = self.stuck_scan
+        # with no path from before it got stuck, the one nav2 found while recovering
+        no_path = np.empty((0, 2))
+        path = next((path for path in (self.stuck_path, self.path) if path is not None), no_path)
+        first_path = no_path if self.first_path is None else self.first_path
+        place = self.places[self.state["destination"]]
+        image = draw_situation_map(self.map, robot, points, first_path, path, (float(place["x"]), float(place["y"])))
+        return None if image is None else self.encoded(".png", image)
+
+    def encoded(self, extension, image, options=()):
+        encoded, data = cv2.imencode(extension, image, list(options))
+        return base64.b64encode(data.tobytes()).decode("ascii") if encoded else None
+
+    def snapshot_caption(self):
+        """How the robot stands compared with the first snapshot's pose."""
+        if not self.stuck_snapshots:
+            return "When it got stuck"
+        if self.robot_pose is None or self.first_snapshot_pose is None:
+            return "Later"
+        x, y, yaw = self.robot_pose
+        first_x, first_y, first_yaw = self.first_snapshot_pose
+        turned = math.degrees(math.remainder(yaw - first_yaw, 2.0 * math.pi))
+        moved = math.hypot(x - first_x, y - first_y)
+        parts = []
+        if abs(turned) >= 10.0:
+            parts.append(f"turned {abs(turned):.0f}° {'left' if turned > 0.0 else 'right'}")
+        if moved >= 0.1:
+            parts.append(f"moved {moved:.1f} m")
+        return ", ".join(parts).capitalize() or "Same place, later"
 
     def take_snapshot(self):
-        """The camera's next frame, as a JPEG in base64, kept for the operator's alert and shown with it when the
-        robot is waiting for the operator; none if no frame comes in 3 s."""
+        """Adds the camera's next frame, as a JPEG in base64, to the ones for the operator's alert, and shows it when
+        the robot is already waiting for the operator; none if no frame comes in 3 s."""
         self.stop_snapshot()
         number = self.goal_number
 
@@ -319,12 +468,14 @@ class DeliverySupervisor(Node):
             if number != self.goal_number:
                 return
             image = self.cv_bridge.imgmsg_to_cv2(msg, "bgr8")
-            encoded, jpeg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 80])
-            if not encoded:
+            jpeg = self.encoded(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 80])
+            if jpeg is None:
                 return
-            self.stuck_snapshot = base64.b64encode(jpeg.tobytes()).decode("ascii")
+            self.stuck_snapshots.append({"caption": self.snapshot_caption(), "jpeg": jpeg})
+            if len(self.stuck_snapshots) == 1:
+                self.first_snapshot_pose = self.robot_pose
             if self.state["state"] == "waiting_for_intervention":
-                self.update(snapshot=self.stuck_snapshot)
+                self.update(snapshots=list(self.stuck_snapshots))
 
         camera_topic = self.get_parameter("camera_topic").value
         # reliable from a reliable camera: a frame is hundreds of kilobytes, and best effort drops all of it
