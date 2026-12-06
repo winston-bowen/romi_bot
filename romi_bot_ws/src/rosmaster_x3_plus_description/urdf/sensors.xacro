@@ -33,6 +33,21 @@
         </sensor>
     </gazebo>
 
+    <!-- holding the parcel (models/parcel): what Gazebo's physics can't be trusted to do by friction while the robot
+         drives, a joint from the hand to the parcel does. It starts attached, so whoever spawns the parcel detaches it
+         first; std_msgs/Empty on /gripper/attach and /gripper/detach, the state on /gripper/state -->
+    <gazebo>
+        <plugin filename="gz-sim-detachable-joint-system" name="gz::sim::systems::DetachableJoint">
+            <parent_link>arm_link5</parent_link>
+            <child_model>parcel</child_model>
+            <child_link>link</child_link>
+            <attach_topic>/gripper/attach</attach_topic>
+            <detach_topic>/gripper/detach</detach_topic>
+            <output_topic>/gripper/state</output_topic>
+            <suppress_child_warning>true</suppress_child_warning>
+        </plugin>
+    </gazebo>
+
     <gazebo reference="laser_link">
         <sensor type="gpu_lidar" name="rplidar_a1">
             <always_on>true</always_on>

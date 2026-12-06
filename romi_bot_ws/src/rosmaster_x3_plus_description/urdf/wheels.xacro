@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!-- The four 80 mm mecanum wheels on their motors' shafts, driven through ros2_control: Gazebo's in simulation.
-     The axles are where the wheels are in Yahboom's chassis mesh. The arm's five joints are in the same ros2_control
-     system, held in position: in simulation they start straight up -->
+     The axles are where the wheels are in Yahboom's chassis mesh. The arm's five joints and the gripper are in the same
+     ros2_control system, held in position: in simulation the arm starts straight up -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" xmlns:gz="http://gazebosim.org/schema">
     <xacro:property name="wheel_radius" value="0.040"/>
     <xacro:property name="wheel_width" value="0.042"/>
@@ -83,6 +83,23 @@
             <xacro:arm_interfaces number="3"/>
             <xacro:arm_interfaces number="4"/>
             <xacro:arm_interfaces number="5"/>
+            <!-- the gripper: grip_joint, 0 closed and -1.54 open, and the five finger joints that follow it -->
+            <joint name="grip_joint">
+                <command_interface name="position"/>
+                <state_interface name="position"/>
+                <state_interface name="velocity"/>
+            </joint>
+            <xacro:macro name="finger_interfaces" params="name">
+                <joint name="${name}" mimic="true">
+                    <state_interface name="position"/>
+                    <state_interface name="velocity"/>
+                </joint>
+            </xacro:macro>
+            <xacro:finger_interfaces name="rlink_joint2"/>
+            <xacro:finger_interfaces name="rlink_joint3"/>
+            <xacro:finger_interfaces name="llink_joint1"/>
+            <xacro:finger_interfaces name="llink_joint2"/>
+            <xacro:finger_interfaces name="llink_joint3"/>
         </ros2_control>
         <gazebo>
             <plugin filename="libgz_ros2_control-system.so" name="gz_ros2_control::GazeboSimROS2ControlPlugin">

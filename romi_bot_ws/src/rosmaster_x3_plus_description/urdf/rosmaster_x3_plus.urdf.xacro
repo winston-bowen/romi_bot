@@ -6,8 +6,8 @@
     <!-- the same arguments as romi_bot's model, so romi_bot_description's launches can start this one -->
     <xacro:arg name="is_sim" default="false"/>
     <xacro:arg name="cameras" default="true"/>
-    <!-- in the simulation the gripper is rigid: Gazebo's physics ignores its mimic joints, and its light fingers
-         would swing free. The arm's joints are held by ros2_control (wheels.xacro) -->
+    <!-- the arm's and the gripper's joints are driven through ros2_control (wheels.xacro): in simulation Gazebo's
+         ros2_control drives the fingers as the mimic joints of grip_joint, which its physics ignores -->
     <material name="green"><color rgba="0.0 0.55 0.35 1"/></material>
     <material name="black"><color rgba="0.08 0.08 0.09 1"/></material>
     <material name="aluminium"><color rgba="0.8 0.8 0.82 1"/></material>
@@ -282,7 +282,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="grip_joint" type="${'fixed' if '$(arg is_sim)' == 'true' else 'revolute'}">
+    <joint name="grip_joint" type="revolute">
         <origin xyz="-0.0035 -0.012625 -0.0685" rpy="0 -1.5708 0"/>
         <parent link="arm_link5"/>
         <child link="rlink1"/>
@@ -315,7 +315,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="rlink_joint2" type="${'fixed' if '$(arg is_sim)' == 'true' else 'continuous'}">
+    <joint name="rlink_joint2" type="continuous">
         <origin xyz="0.03 -0.00075429 0" rpy="0 0 0"/>
         <parent link="rlink1"/>
         <child link="rlink2"/>
@@ -348,7 +348,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="rlink_joint3" type="${'fixed' if '$(arg is_sim)' == 'true' else 'continuous'}">
+    <joint name="rlink_joint3" type="continuous">
         <origin xyz="-0.0035 -0.0045 -0.0505" rpy="0 -1.5708 0"/>
         <parent link="arm_link5"/>
         <child link="rlink3"/>
@@ -381,7 +381,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="llink_joint1" type="${'fixed' if '$(arg is_sim)' == 'true' else 'continuous'}">
+    <joint name="llink_joint1" type="continuous">
         <origin xyz="-0.0035 0.012375 -0.0685" rpy="0 -1.5708 0"/>
         <parent link="arm_link5"/>
         <child link="llink1"/>
@@ -409,7 +409,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="llink_joint2" type="${'fixed' if '$(arg is_sim)' == 'true' else 'continuous'}">
+    <joint name="llink_joint2" type="continuous">
         <origin xyz="0.03 0.00065104 0" rpy="0 0 0"/>
         <parent link="llink1"/>
         <child link="llink2"/>
@@ -437,7 +437,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="llink_joint3" type="${'fixed' if '$(arg is_sim)' == 'true' else 'continuous'}">
+    <joint name="llink_joint3" type="continuous">
         <origin xyz="-0.0035 0.0045 -0.0505" rpy="0 -1.5708 0"/>
         <parent link="arm_link5"/>
         <child link="llink3"/>
@@ -446,4 +446,12 @@
     </joint>
 
     <xacro:depth_camera parent="arm_link4"/>
+
+    <!-- where a grasp aims: between the gripper's finger pads, its z out through the fingertips -->
+    <joint name="grasp_joint" type="fixed">
+        <parent link="arm_link5"/>
+        <child link="grasp_link"/>
+        <origin xyz="0 0 -0.012"/>
+    </joint>
+    <link name="grasp_link"/>
 </robot>

@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- A small parcel for the X3 Plus to deliver: a 30 mm cardboard cube of 20 g, which its gripper (59 mm open) holds -->
+<sdf version="1.9">
+  <model name="parcel">
+    <link name="link">
+      <pose>0 0 0.015 0 0 0</pose>
+      <inertial>
+        <mass>0.02</mass>
+        <inertia><ixx>3e-6</ixx><iyy>3e-6</iyy><izz>3e-6</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+      </inertial>
+      <collision name="collision">
+        <geometry><box><size>0.03 0.03 0.03</size></box></geometry>
+        <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
+      </collision>
+      <visual name="visual">
+        <geometry><box><size>0.03 0.03 0.03</size></box></geometry>
+        <material><ambient>0.72 0.52 0.3 1</ambient><diffuse>0.72 0.52 0.3 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

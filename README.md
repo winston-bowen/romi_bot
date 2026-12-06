@@ -100,6 +100,23 @@ and camera forward:
 
     ros2 topic pub --once /arm_controller/joint_trajectory trajectory_msgs/msg/JointTrajectory "{joint_names: [arm_joint1, arm_joint2, arm_joint3, arm_joint4, arm_joint5], points: [{positions: [0.0, 1.2, -1.0, -1.4, 0.0], time_from_start: {sec: 3}}]}"
 
+Its gripper is ros2_control's `gripper_controller` (control_msgs `GripperCommand`
+on `/gripper_controller/gripper_cmd`: `grip_joint` 0 closed, -1.54 open, 59 mm
+between the fingers); in Gazebo the fingers follow `grip_joint` as its mimic
+joints. A parcel (`rosmaster_x3_plus_description/models/parcel`, a 30 mm cube)
+is held by a joint Gazebo makes from the hand to it on `std_msgs/Empty` on
+`/gripper/attach`, and drops on `/gripper/detach`; it starts attached, so detach
+it once it is spawned.
+
+MoveIt plans the arm (`rosmaster_x3_plus_moveit_config`: the `arm` group up to
+`grasp_link`, between the fingers, pick_ik for its five joints, and the named
+poses `up` and `rest`), and runs its plans on `arm_controller`:
+
+    ros2 launch rosmaster_x3_plus_moveit_config move_group.launch.py rviz:=true
+
+Pointing straight down, the arm reaches about 0.26 m ahead of `base_footprint`
+near the floor, less higher up.
+
 `supervision.launch.py robot:=rosmaster_x3_plus` takes the alert's photo from
 its colour camera.
 

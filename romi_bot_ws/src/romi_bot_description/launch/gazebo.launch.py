@@ -173,6 +173,10 @@ def generate_launch_description():
             "/camera/depth/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",
             "/camera/depth/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo",
             "/camera/depth/image_raw/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked",
+            # the X3 Plus holding a parcel (rosmaster_x3_plus_description's sensors.xacro)
+            "/gripper/attach@std_msgs/msg/Empty]gz.msgs.Empty",
+            "/gripper/detach@std_msgs/msg/Empty]gz.msgs.Empty",
+            "/gripper/state@std_msgs/msg/String[gz.msgs.StringMsg",
         ],
         remappings=[
             ("/stereo/left/image_raw", "/camera1/image_raw"),

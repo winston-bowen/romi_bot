@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The arm for MoveIt: its five joints up to grasp_link, between the gripper's fingers, and the poses it holds -->
+<robot name="rosmaster_x3_plus">
+    <group name="arm">
+        <chain base_link="base_link" tip_link="grasp_link"/>
+    </group>
+    <!-- straight up, as it starts -->
+    <group_state name="up" group="arm">
+        <joint name="arm_joint1" value="0"/>
+        <joint name="arm_joint2" value="0"/>
+        <joint name="arm_joint3" value="0"/>
+        <joint name="arm_joint4" value="0"/>
+        <joint name="arm_joint5" value="0"/>
+    </group_state>
+    <!-- as it rests on the robot: gripper and camera forward -->
+    <group_state name="rest" group="arm">
+        <joint name="arm_joint1" value="0"/>
+        <joint name="arm_joint2" value="1.2"/>
+        <joint name="arm_joint3" value="-1.0"/>
+        <joint name="arm_joint4" value="-1.4"/>
+        <joint name="arm_joint5" value="0"/>
+    </group_state>
+    <virtual_joint name="world_joint" type="fixed" parent_frame="base_footprint" child_link="base_footprint"/>
+    <!-- the pairs never checked for collision, as MoveIt's collisions_updater computed them over 10000 random poses
+         of the real robot's arm and gripper: links joined by a joint, the finger linkages that overlap by design, and
+         pairs that never touch -->
+    <disable_collisions link1="arm_link1" link2="arm_link2" reason="Adjacent"/>
+    <disable_collisions link1="arm_link1" link2="arm_link3" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="arm_link4" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="arm_link5" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="base_link" reason="Adjacent"/>
+    <disable_collisions link1="arm_link1" link2="front_left_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="front_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="laser_link" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="llink1" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="llink2" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="llink3" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="rear_left_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="rear_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="rlink1" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="rlink2" reason="Never"/>
+    <disable_collisions link1="arm_link1" link2="rlink3" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="arm_link3" reason="Adjacent"/>
+    <disable_collisions link1="arm_link2" link2="arm_link4" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="arm_link5" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="base_link" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="front_left_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="front_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="laser_link" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="llink1" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="llink2" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="llink3" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="rear_left_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="rear_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="rlink1" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="rlink2" reason="Never"/>
+    <disable_collisions link1="arm_link2" link2="rlink3" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="arm_link4" reason="Adjacent"/>
+    <disable_collisions link1="arm_link3" link2="arm_link5" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="camera_link" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="front_left_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="front_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="laser_link" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="llink1" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="llink2" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="llink3" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="rear_left_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="rear_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="rlink1" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="rlink2" reason="Never"/>
+    <disable_collisions link1="arm_link3" link2="rlink3" reason="Never"/>
+    <disable_collisions link1="arm_link4" link2="arm_link5" reason="Adjacent"/>
+    <disable_collisions link1="arm_link4" link2="camera_link" reason="Adjacent"/>
+    <disable_collisions link1="arm_link4" link2="llink1" reason="Never"/>
+    <disable_collisions link1="arm_link4" link2="llink2" reason="Never"/>
+    <disable_collisions link1="arm_link4" link2="llink3" reason="Never"/>
+    <disable_collisions link1="arm_link4" link2="rear_left_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link4" link2="rear_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="arm_link4" link2="rlink1" reason="Never"/>
+    <disable_collisions link1="arm_link4" link2="rlink2" reason="Never"/>
+    <disable_collisions link1="arm_link4" link2="rlink3" reason="Never"/>
+    <disable_collisions link1="arm_link5" link2="camera_link" reason="Never"/>
+    <disable_collisions link1="arm_link5" link2="llink1" reason="Adjacent"/>
+    <disable_collisions link1="arm_link5" link2="llink2" reason="Never"/>
+    <disable_collisions link1="arm_link5" link2="llink3" reason="Adjacent"/>
+    <disable_collisions link1="arm_link5" link2="rlink1" reason="Adjacent"/>
+    <disable_collisions link1="arm_link5" link2="rlink2" reason="Never"/>
+    <disable_collisions link1="arm_link5" link2="rlink3" reason="Adjacent"/>
+    <disable_collisions link1="base_link" link2="front_left_wheel_link" reason="Adjacent"/>
+    <disable_collisions link1="base_link" link2="front_right_wheel_link" reason="Adjacent"/>
+    <disable_collisions link1="base_link" link2="laser_link" reason="Adjacent"/>
+    <disable_collisions link1="base_link" link2="rear_left_wheel_link" reason="Adjacent"/>
+    <disable_collisions link1="base_link" link2="rear_right_wheel_link" reason="Adjacent"/>
+    <disable_collisions link1="camera_link" link2="llink1" reason="Never"/>
+    <disable_collisions link1="camera_link" link2="llink2" reason="Never"/>
+    <disable_collisions link1="camera_link" link2="llink3" reason="Never"/>
+    <disable_collisions link1="camera_link" link2="rlink1" reason="Never"/>
+    <disable_collisions link1="camera_link" link2="rlink2" reason="Never"/>
+    <disable_collisions link1="camera_link" link2="rlink3" reason="Never"/>
+    <disable_collisions link1="front_left_wheel_link" link2="front_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="front_left_wheel_link" link2="laser_link" reason="Never"/>
+    <disable_collisions link1="front_left_wheel_link" link2="rear_left_wheel_link" reason="Never"/>
+    <disable_collisions link1="front_left_wheel_link" link2="rear_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="front_right_wheel_link" link2="laser_link" reason="Never"/>
+    <disable_collisions link1="front_right_wheel_link" link2="rear_left_wheel_link" reason="Never"/>
+    <disable_collisions link1="front_right_wheel_link" link2="rear_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="laser_link" link2="rear_left_wheel_link" reason="Never"/>
+    <disable_collisions link1="laser_link" link2="rear_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="llink1" link2="llink2" reason="Adjacent"/>
+    <disable_collisions link1="llink1" link2="llink3" reason="Never"/>
+    <disable_collisions link1="llink1" link2="rlink2" reason="Never"/>
+    <disable_collisions link1="llink1" link2="rlink3" reason="Never"/>
+    <disable_collisions link1="llink2" link2="llink3" reason="Default"/>
+    <disable_collisions link1="llink2" link2="rlink1" reason="Never"/>
+    <disable_collisions link1="llink2" link2="rlink2" reason="Never"/>
+    <disable_collisions link1="llink2" link2="rlink3" reason="Never"/>
+    <disable_collisions link1="llink3" link2="rlink1" reason="Never"/>
+    <disable_collisions link1="llink3" link2="rlink2" reason="Never"/>
+    <disable_collisions link1="llink3" link2="rlink3" reason="Never"/>
+    <disable_collisions link1="rear_left_wheel_link" link2="rear_right_wheel_link" reason="Never"/>
+    <disable_collisions link1="rlink1" link2="rlink2" reason="Adjacent"/>
+    <disable_collisions link1="rlink1" link2="rlink3" reason="Never"/>
+    <disable_collisions link1="rlink2" link2="rlink3" reason="Default"/>
+    <!-- the gripper's finger links against each other: its linkage, whose links touch by design (llink1 and rlink1
+         where they pivot, when it opens) -->
+    <disable_collisions link1="llink1" link2="rlink1" reason="User"/>
+</robot>
