@@ -268,25 +268,37 @@ board's and the lidar's serial ports:
 The lidar is the A1 on its CP2102 adapter, through the same laser filter as in
 simulation (`/scan_unfiltered` to `/scan`).
 
-The HP60C depth camera needs Angstrong's `ascamera` driver, which isn't in this
-repository: its SDK libraries come without a licence to redistribute. It is in
-`4.ROS2_Code/ascam_ros2_ws.zip` in Yahboom's HP60C download (linked from
-github.com/YahboomTechnology/Nuwa-HP60C-Depth-Camera, `Annex_Download_Link.txt`).
-Put its `src/ascamera` in a workspace of its own beside this one and build it:
+The HP60C depth camera runs on Angstrong's `ascamera` ROS 2 driver,
+`romi_bot_ws/src/ascamera`, which builds with the rest of the workspace (no ROS
+package of it can be installed instead). It is unmodified from Yahboom's HP60C
+download: `4.ROS2_Code/ascam_ros2_ws.zip`, file `src/ascamera`, from the Google
+Drive folder that
+[Yahboom's HP60C repository](https://github.com/YahboomTechnology/Nuwa-HP60C-Depth-Camera)
+links in `Annex_Download_Link.txt`
+(https://drive.google.com/drive/folders/1Vcm8kTs1em6Q1NqPe_3EopCoH3nbvHL4),
+downloaded 2026-12-06 (zip SHA-256 begins `0a993c1621bca88b`). It is Angstrong's
+node source (GPLv2, its `package.xml`) around their prebuilt camera SDK, SDK
+v1.2.28.20241021, with libraries for x86_64, aarch64 and armhf (`libs/lib`); the
+build picks the one for its compiler. The Jetson image needs PCL for it
+(ros2_docker_env's Jetson variant installs it). Angstrong's own setup steps are
+in the same folder's `5.DataSheet/ANG-LINUX-SDK_ROS User Guide.pdf`.
 
-    cd ~/romi_bot/camera_ws && colcon build --cmake-args -DCROSS_COMPILE=aarch64-linux-gnu
-
-Source that workspace before this one, and `real_robot.launch.py` starts the
-camera (`rosmaster_x3_plus_firmware/launch/camera.launch.py`): colour on
+`real_robot.launch.py` starts it on the X3 Plus
+(`rosmaster_x3_plus_firmware/launch/camera.launch.py`): colour on
 `/camera/rgb0/image_raw`, depth (millimetres, registered to the colour image)
 on `/camera/depth0/image_raw` and its point cloud on `/camera/depth0/points`,
 640×480, the same topics as in simulation. The driver chooses what to stream
 from its topics' names, which must keep `rgb0`, `depth0` and `points`; that is why
 the camera's topics are named so. Its SDK opens the camera's USB device
-directly, which only root may write on the Jetson, so the node runs as root in
-the container (sending by UDP, as other users' nodes can't open its shared
-memory). Angstrong's udev rule (`ascamera/scripts/angstrong-camera.rules`) on
-the Jetson would let it run as `ros` instead.
+directly, which only root may write on the Jetson unless the Jetson has
+Angstrong's udev rule (below), so the node runs as root in the container
+(sending by UDP, as other users' nodes can't open its shared memory).
+
+On the Jetson itself, Angstrong's rule for the HP60C (from
+`ascamera/scripts/angstrong-camera.rules`) lets any user open the camera:
+
+    echo 'SUBSYSTEMS=="usb", ATTRS{idVendor}=="3482", ATTRS{idProduct}=="6723", MODE="0666"' | sudo tee /etc/udev/rules.d/99-angstrong-hp60c.rules
+    sudo udevadm control --reload-rules && sudo udevadm trigger
 
 ## Camera-based pickup and navigation
 

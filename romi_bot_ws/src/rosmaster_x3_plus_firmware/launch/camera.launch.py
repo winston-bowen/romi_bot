@@ -11,14 +11,14 @@ def camera(context):
     /camera/depth0/image_raw (millimetres, 16UC1, registered to the colour image) and /camera/depth0/points. The
     driver picks what to stream from its topics' names, which must keep rgb0, depth0 and points in them.
 
-    The driver is not in this repository (Angstrong's SDK libraries come without a licence to redistribute): it is
-    Yahboom's ascam_ros2_ws ascamera package, built in its own workspace (README). Where it isn't built, this does
-    nothing."""
+    The driver is Angstrong's ascamera package, in this workspace as Yahboom ships it (README); where it isn't built,
+    this does nothing."""
     try:
         prefix = get_package_prefix("ascamera")
     except PackageNotFoundError:
         return [LogInfo(msg="No ascamera package here: running without the HP60C")]
-    # The driver installs only its node: its configuration files and SDK libraries stay in its source folder.
+    # The driver installs only its node: its configuration files and SDK libraries stay in its source folder,
+    # src/ascamera beside install/ascamera.
     source = os.path.normpath(os.path.join(prefix, "..", "..", "src", "ascamera"))
     libraries = os.path.join(source, "libs", "lib", "aarch64-linux-gnu")
     return [
