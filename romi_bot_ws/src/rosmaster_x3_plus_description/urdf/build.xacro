@@ -4,35 +4,21 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
     <!-- visuals of the base_link -->
     <xacro:macro name="build_parts">
+        <!-- Waveshare JETSON-ORIN-CASE-A with its antennas, across the middle deck at the back, ports and antennas
+             facing back -->
+        <!-- Yahboom's ROS driver board on its standoffs (Yahboom's V3.0 model; this robot's is V4.0, same outline) -->
+        <!-- the Zeee 4S 9000 mAh pack across the chassis floor under the middle deck, its leads on the right -->
         <visual name="jetson_case">
-            <origin xyz="-0.089 0 0.0275" rpy="0 0 0"/>
-            <geometry><box size="0.112 0.095 0.052"/></geometry>
-            <material name="black"/>
+            <origin xyz="-0.092 0 0.0005" rpy="0 0 0"/>
+            <geometry><mesh filename="package://rosmaster_x3_plus_description/meshes/visual/jetson_orin_case_a.dae"/></geometry>
         </visual>
         <visual name="driver_board">
-            <origin xyz="0.014 0 0.019" rpy="0 0 0"/>
-            <geometry><box size="0.085 0.056 0.014"/></geometry>
-            <material name="pcb_black"/>
+            <origin xyz="-0.0005 0 0.010" rpy="0 0 0"/>
+            <geometry><mesh filename="package://rosmaster_x3_plus_description/meshes/visual/driver_board.dae"/></geometry>
         </visual>
         <visual name="battery">
-            <origin xyz="-0.005 0 -0.0305" rpy="0 0 0"/>
-            <geometry><box size="0.166 0.0495 0.041"/></geometry>
-            <material name="black"/>
-        </visual>
-        <visual name="battery_strap">
-            <origin xyz="-0.005 0 -0.0305" rpy="0 0 0"/>
-            <geometry><box size="0.014 0.0515 0.043"/></geometry>
-            <material name="strap_orange"/>
-        </visual>
-        <visual name="left_antenna">
-            <origin xyz="-0.1704 0.0787 0.1159" rpy="0 0.5927 2.0344"/>
-            <geometry><box size="0.011 0.011 0.195"/></geometry>
-            <material name="black"/>
-        </visual>
-        <visual name="right_antenna">
-            <origin xyz="-0.1704 -0.0787 0.1159" rpy="0 0.5927 -2.0344"/>
-            <geometry><box size="0.011 0.011 0.195"/></geometry>
-            <material name="black"/>
+            <origin xyz="-0.02 0.004 -0.0325" rpy="0 0 0"/>
+            <geometry><mesh filename="package://rosmaster_x3_plus_description/meshes/visual/zeee_4s_9000.dae"/></geometry>
         </visual>
         <visual name="front_led_bar">
             <origin xyz="0.142 0 -0.011" rpy="0 0 0"/>

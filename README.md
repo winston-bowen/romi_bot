@@ -73,7 +73,7 @@ small_house, in Gazebo:
     ros2 launch romi_bot_description gazebo.launch.py model:=$(ros2 pkg prefix rosmaster_x3_plus_description)/share/rosmaster_x3_plus_description/urdf/rosmaster_x3_plus.urdf.xacro cameras:=false
 
 So far it only stands there: it has no wheels, controllers or sensors in the
-simulation yet, and its arm is rigid there, in its resting pose.
+simulation yet, and its arm is rigid there, straight up.
 
 ## Making a map
 
