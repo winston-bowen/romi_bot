@@ -1,0 +1,235 @@
+<?xml version="1.0"?>
+<!-- This build's parts on Yahboom's X3 Plus, as simple shapes: sizes from the manufacturers where they give them,
+     the rest estimated from photos of the robot. See meshes/SOURCES.md -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+    <!-- visuals of the base_link -->
+    <xacro:macro name="build_parts">
+        <visual name="jetson_case">
+            <origin xyz="-0.089 0 0.0275" rpy="0 0 0"/>
+            <geometry><box size="0.112 0.095 0.052"/></geometry>
+            <material name="black"/>
+        </visual>
+        <visual name="driver_board">
+            <origin xyz="0.014 0 0.019" rpy="0 0 0"/>
+            <geometry><box size="0.085 0.056 0.014"/></geometry>
+            <material name="pcb_black"/>
+        </visual>
+        <visual name="battery">
+            <origin xyz="-0.005 0 -0.0305" rpy="0 0 0"/>
+            <geometry><box size="0.166 0.0495 0.041"/></geometry>
+            <material name="black"/>
+        </visual>
+        <visual name="battery_strap">
+            <origin xyz="-0.005 0 -0.0305" rpy="0 0 0"/>
+            <geometry><box size="0.014 0.0515 0.043"/></geometry>
+            <material name="strap_orange"/>
+        </visual>
+        <visual name="left_antenna">
+            <origin xyz="-0.1704 0.0787 0.1159" rpy="0 0.5927 2.0344"/>
+            <geometry><box size="0.011 0.011 0.195"/></geometry>
+            <material name="black"/>
+        </visual>
+        <visual name="right_antenna">
+            <origin xyz="-0.1704 -0.0787 0.1159" rpy="0 0.5927 -2.0344"/>
+            <geometry><box size="0.011 0.011 0.195"/></geometry>
+            <material name="black"/>
+        </visual>
+        <visual name="front_led_bar">
+            <origin xyz="0.142 0 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.0016 0.142 0.011"/></geometry>
+            <material name="pcb_black"/>
+        </visual>
+        <visual name="front_led_1">
+            <origin xyz="0.1438 -0.05 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.002 0.005 0.005"/></geometry>
+            <material name="led_white"/>
+        </visual>
+        <visual name="front_led_2">
+            <origin xyz="0.1438 -0.025 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.002 0.005 0.005"/></geometry>
+            <material name="led_white"/>
+        </visual>
+        <visual name="front_led_3">
+            <origin xyz="0.1438 0 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.002 0.005 0.005"/></geometry>
+            <material name="led_white"/>
+        </visual>
+        <visual name="front_led_4">
+            <origin xyz="0.1438 0.025 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.002 0.005 0.005"/></geometry>
+            <material name="led_white"/>
+        </visual>
+        <visual name="front_led_5">
+            <origin xyz="0.1438 0.05 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.002 0.005 0.005"/></geometry>
+            <material name="led_white"/>
+        </visual>
+        <visual name="back_led_bar">
+            <origin xyz="-0.142 0 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.0016 0.142 0.011"/></geometry>
+            <material name="pcb_black"/>
+        </visual>
+        <visual name="back_led_1">
+            <origin xyz="-0.1438 -0.05 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.002 0.005 0.005"/></geometry>
+            <material name="led_white"/>
+        </visual>
+        <visual name="back_led_2">
+            <origin xyz="-0.1438 -0.025 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.002 0.005 0.005"/></geometry>
+            <material name="led_white"/>
+        </visual>
+        <visual name="back_led_3">
+            <origin xyz="-0.1438 0 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.002 0.005 0.005"/></geometry>
+            <material name="led_white"/>
+        </visual>
+        <visual name="back_led_4">
+            <origin xyz="-0.1438 0.025 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.002 0.005 0.005"/></geometry>
+            <material name="led_white"/>
+        </visual>
+        <visual name="back_led_5">
+            <origin xyz="-0.1438 0.05 -0.011" rpy="0 0 0"/>
+            <geometry><box size="0.002 0.005 0.005"/></geometry>
+            <material name="led_white"/>
+        </visual>
+        <visual name="led_strip">
+            <origin xyz="-0.132 0 0.063" rpy="0 0 0"/>
+            <geometry><box size="0.01 0.096 0.002"/></geometry>
+            <material name="led_white"/>
+        </visual>
+    </xacro:macro>
+
+    <!-- Yahboom's Nuwa-HP60C depth camera on the wrist bracket, where the stock mono camera was, behind the arm
+         and looking where the gripper points; camera_link is the body's centre, x forward and z away from the arm -->
+    <xacro:macro name="depth_camera" params="parent">
+        <joint name="depth_camera_joint" type="fixed">
+            <parent link="${parent}"/>
+            <child link="camera_link"/>
+            <origin xyz="-0.085 -0.072 0" rpy="1.5708 0 -1.5708"/>
+        </joint>
+        <link name="camera_link">
+            <visual name="body">
+                <origin xyz="0.0025 0 0" rpy="0 0 0"/>
+                <geometry><box size="0.015 0.09 0.019"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="face">
+                <origin xyz="0.0103 0 0" rpy="0 0 0"/>
+                <geometry><box size="0.0006 0.084 0.015"/></geometry>
+                <material name="black"/>
+            </visual>
+            <visual name="fin_1">
+                <origin xyz="-0.01 -0.036 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_2">
+                <origin xyz="-0.01 -0.032 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_3">
+                <origin xyz="-0.01 -0.028 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_4">
+                <origin xyz="-0.01 -0.024 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_5">
+                <origin xyz="-0.01 -0.02 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_6">
+                <origin xyz="-0.01 -0.016 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_7">
+                <origin xyz="-0.01 -0.012 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_8">
+                <origin xyz="-0.01 -0.008 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_9">
+                <origin xyz="-0.01 -0.004 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_10">
+                <origin xyz="-0.01 0 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_11">
+                <origin xyz="-0.01 0.004 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_12">
+                <origin xyz="-0.01 0.008 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_13">
+                <origin xyz="-0.01 0.012 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_14">
+                <origin xyz="-0.01 0.016 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_15">
+                <origin xyz="-0.01 0.02 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_16">
+                <origin xyz="-0.01 0.024 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_17">
+                <origin xyz="-0.01 0.028 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_18">
+                <origin xyz="-0.01 0.032 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="fin_19">
+                <origin xyz="-0.01 0.036 0" rpy="0 0 0"/>
+                <geometry><box size="0.01 0.0015 0.016"/></geometry>
+                <material name="aluminium"/>
+            </visual>
+            <visual name="bracket">
+                <origin xyz="0 0 -0.037" rpy="0 0 0"/>
+                <geometry><box size="0.022 0.045 0.054"/></geometry>
+                <material name="black"/>
+            </visual>
+            <collision>
+                <origin xyz="-0.0025 0 0"/>
+                <geometry><box size="0.025 0.090 0.019"/></geometry>
+            </collision>
+            <inertial>
+                <!-- 56.2 g camera and an estimated 30 g bracket -->
+                <origin xyz="0 0 -0.01"/>
+                <mass value="0.086"/>
+                <inertia ixx="0.00007" ixy="0" ixz="0" iyy="0.00002" iyz="0" izz="0.00007"/>
+            </inertial>
+        </link>
+    </xacro:macro>
+</robot>

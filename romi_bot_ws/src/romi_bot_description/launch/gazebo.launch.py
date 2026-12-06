@@ -1,10 +1,7 @@
 import os
 import subprocess
 
-from ament_index_python.packages import (
-    get_package_prefix,
-    get_package_share_directory,
-)
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -58,7 +55,6 @@ def spawn_coordinate(index):
 
 def generate_launch_description():
     description_share = get_package_share_directory("romi_bot_description")
-    description_prefix = get_package_prefix("romi_bot_description")
     ros_gz_sim_share = get_package_share_directory("ros_gz_sim")
 
     model = LaunchConfiguration("model")
@@ -74,9 +70,11 @@ def generate_launch_description():
         ]
     )
 
-    resource_paths = [
-        os.path.join(description_share, "models"),
-        os.path.join(description_prefix, "share"),
+    # the world's models, and every package's share folder for the robot's meshes (model://<package>/...)
+    resource_paths = [os.path.join(description_share, "models")] + [
+        os.path.join(prefix, "share")
+        for prefix in os.environ.get("AMENT_PREFIX_PATH", "").split(os.pathsep)
+        if prefix
     ]
     inherited_resource_path = os.environ.get("GZ_SIM_RESOURCE_PATH", "")
     if inherited_resource_path:

@@ -62,6 +62,19 @@ keyboard, and both over navigation (`twist_mux`).
 
 The model alone, with sliders for the wheels: `ros2 launch romi_bot_description display.launch.py`.
 
+## Yahboom's ROSMASTER X3 Plus
+
+`rosmaster_x3_plus_description` is the X3 Plus as built here: Yahboom's mecanum
+base and arm, with a Nuwa-HP60C depth camera on the wrist, an RPLIDAR A1 on the
+middle deck, a Jetson Orin Nano Super in its case, a 4S battery and RGB lights.
+`meshes/SOURCES.md` lists each part's source and what is estimated. Its model in
+small_house, in Gazebo:
+
+    ros2 launch romi_bot_description gazebo.launch.py model:=$(ros2 pkg prefix rosmaster_x3_plus_description)/share/rosmaster_x3_plus_description/urdf/rosmaster_x3_plus.urdf.xacro cameras:=false
+
+So far it only stands there: it has no wheels, controllers or sensors in the
+simulation yet, and its arm is rigid there, in its resting pose.
+
 ## Making a map
 
 With the robot driving as above, start slam_toolbox and RViz:
