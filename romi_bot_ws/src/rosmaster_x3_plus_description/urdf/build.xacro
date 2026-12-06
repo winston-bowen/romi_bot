@@ -93,7 +93,7 @@
         <joint name="depth_camera_joint" type="fixed">
             <parent link="${parent}"/>
             <child link="camera_link"/>
-            <origin xyz="-0.085 -0.072 0" rpy="1.5708 0 -1.5708"/>
+            <origin xyz="-0.1206 -0.047 0" rpy="1.5708 0 -1.5708"/>
         </joint>
         <link name="camera_link">
             <visual name="body">
@@ -201,19 +201,18 @@
                 <geometry><box size="0.01 0.0015 0.016"/></geometry>
                 <material name="aluminium"/>
             </visual>
-            <visual name="bracket">
-                <origin xyz="0 0 -0.037" rpy="0 0 0"/>
-                <geometry><box size="0.022 0.045 0.054"/></geometry>
-                <material name="black"/>
+            <!-- the bracket, its hinged base, and the plate and standoffs down to the wrist -->
+            <visual name="mount">
+                <geometry><mesh filename="package://rosmaster_x3_plus_description/meshes/visual/hp60c_mount.dae"/></geometry>
             </visual>
             <collision>
                 <origin xyz="-0.0025 0 0"/>
                 <geometry><box size="0.025 0.090 0.019"/></geometry>
             </collision>
             <inertial>
-                <!-- 56.2 g camera and an estimated 30 g bracket -->
-                <origin xyz="0 0 -0.01"/>
-                <mass value="0.086"/>
+                <!-- 56.2 g camera and an estimated 60 g mount -->
+                <origin xyz="0 0 -0.03"/>
+                <mass value="0.116"/>
                 <inertia ixx="0.00007" ixy="0" ixz="0" iyy="0.00002" iyz="0" izz="0.00007"/>
             </inertial>
         </link>
