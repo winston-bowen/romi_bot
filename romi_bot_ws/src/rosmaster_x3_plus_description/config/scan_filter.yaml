@@ -1,0 +1,16 @@
+# The lidar stands on the middle deck, under the top one: behind it, it sees the robot's own driver board, standoffs
+# and Jetson case. laser_filters drops what lies within the robot (base_footprint), from /scan_unfiltered to /scan.
+scan_to_scan_filter_chain:
+  ros__parameters:
+    filter1:
+      name: robot_body
+      type: laser_filters/LaserScanBoxFilter
+      params:
+        box_frame: base_footprint
+        min_x: -0.16
+        max_x: 0.16
+        min_y: -0.13
+        max_y: 0.13
+        min_z: -0.1
+        max_z: 1.0
+        invert: false

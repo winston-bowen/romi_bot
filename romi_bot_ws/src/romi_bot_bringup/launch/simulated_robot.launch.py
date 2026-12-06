@@ -41,8 +41,9 @@ def generate_launch_description():
     after_gazebo = TimerAction(period=20.0, actions=[
         package_launch("romi_bot_controller", "controller.launch.py", {"robot": robot}),
         package_launch("romi_bot_controller", "teleop.launch.py", {**sim_time, "robot": robot}),
-        package_launch("romi_bot_localization", "local_localization.launch.py", sim_time),
-        package_launch("romi_bot_localization", "global_localization.launch.py", sim_time, UnlessCondition(use_slam)),
+        package_launch("romi_bot_localization", "local_localization.launch.py", {**sim_time, "robot": robot}),
+        package_launch("romi_bot_localization", "global_localization.launch.py", {**sim_time, "robot": robot},
+                       UnlessCondition(use_slam)),
         package_launch("romi_bot_mapping", "slam.launch.py", sim_time, IfCondition(use_slam)),
         rviz("mapping.rviz", UnlessCondition(use_slam)),
         rviz("slam.rviz", IfCondition(use_slam)),

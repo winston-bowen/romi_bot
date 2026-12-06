@@ -11,7 +11,7 @@ from launch.actions import (
     SetEnvironmentVariable,
 )
 from launch.event_handlers import OnShutdown
-from launch.conditions import IfCondition, UnlessCondition
+from launch.conditions import IfCondition, LaunchConfigurationEquals, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (
     Command,
@@ -159,6 +159,8 @@ def generate_launch_description():
         arguments=[
             "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock",
             "/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
+            # the X3 Plus's lidar, before scan_filter below
+            "/scan_unfiltered@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
             "/imu/out@sensor_msgs/msg/Imu[gz.msgs.IMU",
             "/stereo/imu@sensor_msgs/msg/Imu[gz.msgs.IMU",
             "/stereo/left/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",
@@ -172,6 +174,18 @@ def generate_launch_description():
             ("/stereo/right/image_raw", "/camera2/image_raw"),
             ("/stereo/right/camera_info", "/camera2/camera_info"),
         ],
+    )
+
+    # the X3 Plus's lidar sees parts of the robot: its scan goes to /scan without them
+    scan_filter = Node(
+        package="laser_filters",
+        executable="scan_to_scan_filter_chain",
+        parameters=[
+            PathJoinSubstitution([FindPackageShare("rosmaster_x3_plus_description"), "config", "scan_filter.yaml"]),
+            {"use_sim_time": True},
+        ],
+        remappings=[("scan", "scan_unfiltered"), ("scan_filtered", "scan")],
+        condition=LaunchConfigurationEquals("robot", "rosmaster_x3_plus"),
     )
 
     worlds_dir = os.path.join(description_share, "worlds")
@@ -235,5 +249,6 @@ def generate_launch_description():
             gazebo_headless,
             spawn_robot,
             bridge,
+            scan_filter,
         ]
     )

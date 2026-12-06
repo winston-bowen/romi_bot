@@ -60,6 +60,8 @@ def generate_launch_description():
     return LaunchDescription(
         [
             real_time_factor_arg,
+            DeclareLaunchArgument("robot", default_value="romi_bot", choices=["romi_bot", "rosmaster_x3_plus"],
+                                  description="Which robot to simulate"),
             simulated_robot,
             speed_up,
             # localization comes up 20 seconds into the simulated robot's

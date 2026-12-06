@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<!-- Gazebo's IMU and lidar, as the Romi's (romi_bot_description's romi_bot.gazebo.xacro): the driver board's IMU on
+     /imu/out in imu_link, and the RPLIDAR A1's scan on /scan_unfiltered in laser_link: it sees parts of the robot,
+     which config/scan_filter.yaml takes out for /scan -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+    <xacro:macro name="imu_noise" params="axis stddev">
+        <xacro:element xacro:name="${axis}">
+            <noise type="gaussian">
+                <mean>0.0</mean>
+                <stddev>${stddev}</stddev>
+            </noise>
+        </xacro:element>
+    </xacro:macro>
+
+    <gazebo reference="imu_link">
+        <sensor type="imu" name="imu">
+            <always_on>true</always_on>
+            <update_rate>100</update_rate>
+            <topic>imu/out</topic>
+            <gz_frame_id>imu_link</gz_frame_id>
+            <imu>
+                <angular_velocity>
+                    <xacro:imu_noise axis="x" stddev="2e-4"/>
+                    <xacro:imu_noise axis="y" stddev="2e-4"/>
+                    <xacro:imu_noise axis="z" stddev="2e-4"/>
+                </angular_velocity>
+                <linear_acceleration>
+                    <xacro:imu_noise axis="x" stddev="1.7e-2"/>
+                    <xacro:imu_noise axis="y" stddev="1.7e-2"/>
+                    <xacro:imu_noise axis="z" stddev="1.7e-2"/>
+                </linear_acceleration>
+            </imu>
+        </sensor>
+    </gazebo>
+
+    <gazebo reference="laser_link">
+        <sensor type="gpu_lidar" name="rplidar_a1">
+            <always_on>true</always_on>
+            <update_rate>5</update_rate>
+            <gz_frame_id>laser_link</gz_frame_id>
+            <topic>scan_unfiltered</topic>
+            <lidar>
+                <scan>
+                    <horizontal>
+                        <samples>360</samples>
+                        <resolution>1.0</resolution>
+                        <min_angle>0.0</min_angle>
+                        <max_angle>6.28319</max_angle>
+                    </horizontal>
+                </scan>
+                <range>
+                    <min>0.120</min>
+                    <max>12.0</max>
+                    <resolution>0.02</resolution>
+                </range>
+                <noise>
+                    <type>gaussian</type>
+                    <mean>0.0</mean>
+                    <stddev>0.01</stddev>
+                </noise>
+            </lidar>
+        </sensor>
+    </gazebo>
+</robot>

@@ -17,6 +17,9 @@
 
     <xacro:include filename="build.xacro"/>
     <xacro:include filename="wheels.xacro"/>
+    <xacro:if value="$(arg is_sim)">
+        <xacro:include filename="sensors.xacro"/>
+    </xacro:if>
 
     <link name="base_footprint"/>
     <link name="imu_link"/>

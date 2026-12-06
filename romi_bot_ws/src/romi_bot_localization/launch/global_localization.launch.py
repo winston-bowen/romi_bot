@@ -8,6 +8,23 @@ from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from nav2_common.launch import RewrittenYaml
 
 
+# AMCL's parameters that differ from amcl.yaml's (the Romi's), by robot
+ROBOT_PARAMETERS = {"rosmaster_x3_plus": {"robot_model_type": "nav2_amcl::OmniMotionModel"}}
+
+
+def robot_parameters(context):
+    """The robot's own AMCL parameters, written into amcl_config."""
+    rewrites = ROBOT_PARAMETERS.get(LaunchConfiguration("robot").perform(context), {})
+    if not rewrites:
+        return []
+    amcl_config = RewrittenYaml(
+        source_file=LaunchConfiguration("amcl_config"),
+        param_rewrites={f"amcl.ros__parameters.{key}": value for key, value in rewrites.items()},
+        convert_types=True,
+    )
+    return [SetLaunchConfiguration("amcl_config", amcl_config)]
+
+
 def start_pose(context):
     """AMCL's initial pose from the map's start_pose.yaml, where its folder has one, written into amcl_config."""
     start_pose_file = os.path.join(
@@ -49,6 +66,8 @@ def generate_launch_description():
             default_value=os.path.join(get_package_share_directory("romi_bot_localization"), "config", "amcl.yaml"),
             description="Path of the file with AMCL's parameters",
         ),
+        DeclareLaunchArgument("robot", default_value="romi_bot", choices=["romi_bot", "rosmaster_x3_plus"]),
+        OpaqueFunction(function=robot_parameters),
         OpaqueFunction(function=start_pose),
         localization,
     ])

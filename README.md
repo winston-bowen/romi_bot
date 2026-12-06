@@ -70,22 +70,26 @@ middle deck, a Jetson Orin Nano Super in its case, a 4S battery and RGB lights.
 `meshes/SOURCES.md` lists each part's source and what is estimated.
 
 `robot:=rosmaster_x3_plus` picks it instead of the Romi (`robot:=romi_bot`, the
-default) in `gazebo.launch.py`, `controller.launch.py` and `teleop.launch.py`.
+default) in every simulation launch above, for example:
+
+    ros2 launch romi_bot_bringup simulation_and_navigation.launch.py robot:=rosmaster_x3_plus cameras:=false
+
 Its four mecanum wheels drive through ros2_control's `mecanum_drive_controller`
 (`romi_bot_controller/config/rosmaster_x3_plus_controllers.yaml`), which takes
 velocities on `/rosmaster_x3_plus_controller/reference`, sideways included, and
-publishes `/rosmaster_x3_plus_controller/odometry`:
+publishes `/rosmaster_x3_plus_controller/odometry`; the keyboard moves it
+sideways with Shift and the usual keys, the joystick only forward and turning.
+Its other settings, chosen by `robot` in the launches:
 
-    ros2 launch romi_bot_description gazebo.launch.py robot:=rosmaster_x3_plus cameras:=false
-    ros2 launch romi_bot_controller controller.launch.py robot:=rosmaster_x3_plus
-    ros2 launch romi_bot_controller teleop.launch.py robot:=rosmaster_x3_plus use_sim_time:=true
-    # the keyboard: Shift with the usual keys moves sideways
-    ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true -r cmd_vel:=key_vel
+- the EKF also fuses its sideways speed (`romi_bot_localization/config/ekf_rosmaster_x3_plus.yaml`);
+- AMCL uses its omnidirectional motion model, and nav2 its 0.2 m radius (`ROBOT_PARAMETERS` in
+  `global_localization.launch.py` and `navigation.launch.py`);
+- its lidar, on the middle deck under the top one, sees parts of the robot behind it:
+  `laser_filters` drops points within the robot (`rosmaster_x3_plus_description/config/scan_filter.yaml`),
+  from `/scan_unfiltered` to `/scan`.
 
-So far it has no lidar, IMU or camera in the simulation, and its arm is rigid
-there, straight up; the EKF, AMCL and nav2 still expect the Romi
-(`simulated_robot.launch.py` passes `robot` on, but its localization doesn't
-work for the X3 Plus yet). The joystick drives it forward and turning only.
+In the simulation it has its IMU and lidar, but not its depth camera yet, and
+its arm is rigid there, straight up.
 
 ## Making a map
 

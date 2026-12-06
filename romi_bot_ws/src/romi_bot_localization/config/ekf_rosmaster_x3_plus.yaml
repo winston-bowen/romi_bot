@@ -1,0 +1,10 @@
+# Loaded after ekf.yaml for robot:=rosmaster_x3_plus: its mecanum wheels' controller, whose odometry has the
+# sideways speed too.
+ekf_filter_node:
+    ros__parameters:
+      odom0: /rosmaster_x3_plus_controller/odometry
+      odom0_config: [false, false, false,
+                     false, false, false,
+                     true,  true,  false,
+                     false, false, false,
+                     false, false, false]
