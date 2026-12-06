@@ -8,6 +8,6 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
-install(PROGRAMS scripts/parcel_manipulator.py scripts/parcel_detector.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/parcel_manipulator.py scripts/parcel_detector.py scripts/arm_rest.py DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

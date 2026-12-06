@@ -90,8 +90,8 @@ Its other settings, chosen by `robot` in the launches:
   from `/scan_unfiltered` to `/scan`.
 
 In the simulation it has its IMU, lidar and Nuwa-HP60C depth camera (with
-`cameras:=true`): colour on `/camera/color/image_raw` and depth on
-`/camera/depth/image_raw` and `/camera/depth/points`, 640×480 at 20 frames per
+`cameras:=true`): colour on `/camera/rgb0/image_raw` and depth on
+`/camera/depth0/image_raw` and `/camera/depth0/points`, 640×480 at 20 frames per
 second. Its arm's five joints are held by ros2_control's `arm_controller`
 (a `joint_trajectory_controller`, started by `controller.launch.py`); the arm
 starts straight up, where the camera sees the ceiling, and its gripper is rigid
@@ -239,6 +239,55 @@ ROS talks on the robot's Wi-Fi, `wlan0`, where the computer has one
 interface; left to choose, on the Pi it took the board's USB network, which
 other computers can't reach, so RViz on another computer showed nothing.
 
+### The real X3 Plus
+
+The X3 Plus's wheels, arm, gripper and IMU are its Yahboom driver board's,
+through the `embedded_robotics` firmware on the board's STM32. `rosmaster_x3_plus_firmware`
+is this end of that link: its ros2_control hardware interface talks to the
+board over the board's USB serial port, and the IMU goes to `/imu/out` through
+`imu_sensor_broadcaster`. The board holds the wheel speeds itself and moves the
+arm slowly: at most `arm_counts_per_second` (default 120, about 10 degrees a
+second; the board caps it at 300), however fast a trajectory asks. The arm is
+only commanded once every servo has answered, so it never starts from a
+guessed position. If the servos are unpowered when the hardware starts, the arm
+stays uncommanded until it is started again.
+
+On the Jetson, in a container from ros2_docker_env's Jetson image, with the
+board's and the lidar's serial ports:
+
+    docker run -d --name x3_ros --net=host --ipc=host \
+      --device /dev/ttyUSB0 --device /dev/ttyUSB1 -v /dev/serial:/dev/serial:ro \
+      --device /dev/video0 --device /dev/video1 -v /dev/bus/usb:/dev/bus/usb \
+      --device-cgroup-rule "c 189:* rmw" --device-cgroup-rule "c 81:* rmw" \
+      -v /run/udev:/run/udev:ro --group-add dialout --group-add video \
+      -v $HOME/romi_bot:/home/ros/romi_bot -e ROS_DOMAIN_ID=2 \
+      ros2_docker_env:jetson_jazzy sleep infinity
+
+    ros2 launch romi_bot_bringup real_robot.launch.py robot:=rosmaster_x3_plus network_interface:=wlP1p1s0
+
+The lidar is the A1 on its CP2102 adapter, through the same laser filter as in
+simulation (`/scan_unfiltered` to `/scan`).
+
+The HP60C depth camera needs Angstrong's `ascamera` driver, which isn't in this
+repository: its SDK libraries come without a licence to redistribute. It is in
+`4.ROS2_Code/ascam_ros2_ws.zip` in Yahboom's HP60C download (linked from
+github.com/YahboomTechnology/Nuwa-HP60C-Depth-Camera, `Annex_Download_Link.txt`).
+Put its `src/ascamera` in a workspace of its own beside this one and build it:
+
+    cd ~/romi_bot/camera_ws && colcon build --cmake-args -DCROSS_COMPILE=aarch64-linux-gnu
+
+Source that workspace before this one, and `real_robot.launch.py` starts the
+camera (`rosmaster_x3_plus_firmware/launch/camera.launch.py`): colour on
+`/camera/rgb0/image_raw`, depth (millimetres, registered to the colour image)
+on `/camera/depth0/image_raw` and its point cloud on `/camera/depth0/points`,
+640×480, the same topics as in simulation. The driver chooses what to stream
+from its topics' names, which must keep `rgb0`, `depth0` and `points`; that is why
+the camera's topics are named so. Its SDK opens the camera's USB device
+directly, which only root may write on the Jetson, so the node runs as root in
+the container (sending by UDP, as other users' nodes can't open its shared
+memory). Angstrong's udev rule (`ascamera/scripts/angstrong-camera.rules`) on
+the Jetson would let it run as `ros` instead.
+
 ## Camera-based pickup and navigation
 
 ### X3 Plus parcel pickup
@@ -267,8 +316,8 @@ Physical X3 Plus supervision uses camera pickup automatically:
 
 The physical X3 Plus board driver is a separate integration. Its bringup must
 provide Nav2, timestamped joint states and robot TF, calibrated HP60C color
-and depth `image_raw` and `camera_info` under `/camera/color` and
-`/camera/depth` (published reliably, as each frame is about a megabyte), the
+and depth `image_raw` and `camera_info` under `/camera/rgb0` and
+`/camera/depth0` (published reliably, as each frame is about a megabyte), the
 `/arm_controller/follow_joint_trajectory` action, and
 `/gripper_controller/gripper_cmd`. The latter must report measured aperture
 in `grip_joint` radians and return a successful stalled result on contact.
@@ -282,7 +331,7 @@ and drop viewing poses on the stationary robot to compare `ros2 topic echo
 the tag within their calibrated working ranges. A missing detection, conflicting
 depth, or unconfirmed grasp sends the mission to operator intervention.
 
-### Depth obstacles and persistent 3D maps
+### Depth obstacles and visual mapping
 
 `depth_obstacles:=true` on the X3 Plus navigation launch adds filtered depth
 returns to the local voxel costmap alongside the lidar. The points come from the
@@ -290,7 +339,7 @@ depth image and its camera info (16-bit millimeters or 32-bit float meters), not
 from the driver's own point cloud: Gazebo's cloud, for one, is stamped with the
 optical frame but laid out in the camera's x-forward frame. Change
 `depth_camera:=` if the driver publishes `image_raw` and `camera_info` somewhere
-other than `/camera/depth`. Inspect `/navigation/depth_points` in RViz as the arm
+other than `/camera/depth0`. Inspect `/navigation/depth_points` in RViz as the arm
 moves. The filter excludes the chassis, arm, gripper and cube using the
 transforms at image acquisition. The scan continues to cover the base when
 the wrist faces away from the travel direction.
@@ -307,6 +356,42 @@ robot gets its own persistent database in `~/.ros`; use
 Plus with external hardware bringup, launch `romi_bot_localization vision.launch.py
 robot:=rosmaster_x3_plus visual_slam:=true` alongside its local EKF, with the
 external global localizer disabled.
+
+### The 3D map
+
+With `visual_slam:=true` RTAB-Map also builds a 3D map, from the X3 Plus's depth
+camera or the Romi's stereo pair, next to the lidar's `/map`. It makes the
+following only while something subscribes to them:
+
+- `/cloud_map`: a colored point cloud of 5 cm voxels, in two parts,
+  `/cloud_obstacles` and `/cloud_ground`.
+- `/octomap_full`: an OctoMap with 5 cm voxels; `/octomap_occupied_space` and
+  `/octomap_empty_space` are the same as point clouds.
+
+The simulation's RViz, and the real robot's with `rviz:=true`, opens
+`visual_slam.rviz`: `/cloud_map` over the 2D map, with the OctoMap's occupied
+space ready to switch on.
+
+The X3 Plus maps with its wrist camera, which sees where the arm points, and
+the simulated arm starts straight up, at the ceiling. Put it in its rest pose,
+the carry pose of the delivery, with the camera ahead and a little up:
+
+    ros2 run rosmaster_x3_plus_moveit_config arm_rest.py
+
+The HP60C sees from 0.2 to 4 m, and hardly the floor from the rest pose. The
+Romi's stereo pair, 60 mm apart, is coarser: in the simulation's house the
+median error of its points against the lidar's walls was 2 cm within 2.5 m, 4 cm
+within 3 m and 5 cm within 4 m, and it grows with the square of the distance.
+
+The database keeps what the map is made of, a megabyte or two for each place the
+robot added to it. Export the whole run from it as a colored point cloud (PLY,
+for MeshLab or CloudCompare), with the range you trust and without the lidar:
+
+    rtabmap-export --cloud --voxel 0.02 --max_range 3 ~/.ros/romi_bot_visual.db
+
+The cloud and the OctoMap (2 to 8 MB a message in the simulation's house) are sent
+whole each time the map grows: view them from a computer on a fast link, not
+over the robot's Wi-Fi.
 
 ### Romi stereo odometry
 

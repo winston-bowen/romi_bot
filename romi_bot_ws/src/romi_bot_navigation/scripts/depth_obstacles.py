@@ -54,8 +54,8 @@ class DepthObstacles(Node):
         # fragment. The image rather than the camera's own cloud: Gazebo's has its points in the camera's x-forward
         # frame under its optical frame's name
         reliable_if_available = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_AVAILABLE)
-        self.create_subscription(CameraInfo, '/camera/depth/camera_info', self.set_info, reliable_if_available)
-        self.create_subscription(Image, '/camera/depth/image_raw', self.filter, reliable_if_available)
+        self.create_subscription(CameraInfo, '/camera/depth0/camera_info', self.set_info, reliable_if_available)
+        self.create_subscription(Image, '/camera/depth0/image_raw', self.filter, reliable_if_available)
 
     def set_info(self, info):
         self.info = info

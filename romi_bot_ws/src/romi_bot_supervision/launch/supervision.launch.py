@@ -36,7 +36,7 @@ def generate_launch_description():
                                       description="Which robot: the camera its alerts show")
     # the camera whose photo goes with an alert: the Romi's stereo camera's left eye, the X3 Plus's HP60C's colour
     camera_topic = PythonExpression([
-        "{'romi_bot': '/camera1/image_raw', 'rosmaster_x3_plus': '/camera/color/image_raw'}['",
+        "{'romi_bot': '/camera1/image_raw', 'rosmaster_x3_plus': '/camera/rgb0/image_raw'}['",
         LaunchConfiguration("robot"), "']"])
 
     parcel_delivery = PythonExpression([

@@ -15,6 +15,9 @@ controller_manager:
 
     gripper_controller:
       type: position_controllers/GripperActionController
+    # the real robot's IMU (rosmaster_x3_plus_firmware starts it); in simulation Gazebo publishes /imu/out
+    imu_sensor_broadcaster:
+      type: imu_sensor_broadcaster/IMUSensorBroadcaster
 
 
 rosmaster_x3_plus_controller:
@@ -59,3 +62,12 @@ gripper_controller:
     allow_stalling: true
     stall_timeout: 0.5
     stall_velocity_threshold: 0.01
+
+imu_sensor_broadcaster:
+  ros__parameters:
+    sensor_name: imu_sensor
+    frame_id: imu_link
+    # no orientation: the board does no fusion
+    static_covariance_orientation: [-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    static_covariance_angular_velocity: [0.0004, 0.0, 0.0, 0.0, 0.0004, 0.0, 0.0, 0.0, 0.0004]
+    static_covariance_linear_acceleration: [0.01, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.01]

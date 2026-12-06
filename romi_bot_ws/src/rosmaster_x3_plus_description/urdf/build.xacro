@@ -232,7 +232,7 @@
         <xacro:hp60c_lens stream="depth" y="-0.027"/>
 
         <!-- Gazebo's HP60C, to its datasheet: 640 x 480 at 20 frames per second, colour 64.4 deg wide, depth 73.8 deg
-             and 0.2 to 4 m; on /camera/color/... and /camera/depth/..., the depth's point cloud on .../image_raw/points -->
+             and 0.2 to 4 m; on /camera/rgb0/... and /camera/depth0/..., the depth's point cloud on .../image_raw/points -->
         <xacro:if value="$(arg is_sim)"><xacro:if value="$(arg cameras)">
             <gazebo reference="camera_link">
                 <sensor type="camera" name="hp60c_color">

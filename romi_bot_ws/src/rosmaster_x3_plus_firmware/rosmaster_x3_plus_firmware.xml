@@ -1,0 +1,9 @@
+<library path="rosmaster_x3_plus_firmware">
+    <class name="rosmaster_x3_plus_firmware/RosmasterX3PlusInterface"
+           type="rosmaster_x3_plus_firmware::RosmasterX3PlusInterface"
+           base_class_type="hardware_interface::SystemInterface">
+           <description>
+                The ROSMASTER X3 Plus's wheels, arm, gripper and IMU, through its driver board
+           </description>
+    </class>
+</library>

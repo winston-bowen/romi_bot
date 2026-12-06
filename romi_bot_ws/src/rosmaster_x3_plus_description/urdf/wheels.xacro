@@ -55,10 +55,21 @@
     <xacro:mecanum_wheel name="rear_left" x="-0.1146" y="0.1025" z="-0.039" roller="1 1 0"/>
     <xacro:mecanum_wheel name="rear_right" x="-0.1146" y="-0.1025" z="-0.039" roller="1 -1 0"/>
 
-    <xacro:if value="$(arg is_sim)">
+    <!-- the real robot's board, reached over its USB serial port (rosmaster_x3_plus_firmware) -->
+    <xacro:arg name="serial_port" default="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0"/>
+    <!-- the fastest the board moves an arm servo toward its target, servo counts/s (about 12 a degree): slow, so
+         the arm never swings hard enough to tip the robot; the board caps it at 300 -->
+    <xacro:arg name="arm_counts_per_second" default="120"/>
         <ros2_control name="RobotSystem" type="system">
             <hardware>
-                <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+                <xacro:if value="$(arg is_sim)">
+                    <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+                </xacro:if>
+                <xacro:unless value="$(arg is_sim)">
+                    <plugin>rosmaster_x3_plus_firmware/RosmasterX3PlusInterface</plugin>
+                    <param name="serial_port">$(arg serial_port)</param>
+                    <param name="arm_counts_per_second">$(arg arm_counts_per_second)</param>
+                </xacro:unless>
             </hardware>
             <xacro:macro name="wheel_interfaces" params="name">
                 <joint name="${name}_wheel_joint">
@@ -100,7 +111,23 @@
             <xacro:finger_interfaces name="llink_joint1"/>
             <xacro:finger_interfaces name="llink_joint2"/>
             <xacro:finger_interfaces name="llink_joint3"/>
+            <!-- the driver board's ICM-20948, on the real robot (in simulation Gazebo's IMU sensor stands in) -->
+            <xacro:unless value="$(arg is_sim)">
+                <sensor name="imu_sensor">
+                    <state_interface name="orientation.x"/>
+                    <state_interface name="orientation.y"/>
+                    <state_interface name="orientation.z"/>
+                    <state_interface name="orientation.w"/>
+                    <state_interface name="angular_velocity.x"/>
+                    <state_interface name="angular_velocity.y"/>
+                    <state_interface name="angular_velocity.z"/>
+                    <state_interface name="linear_acceleration.x"/>
+                    <state_interface name="linear_acceleration.y"/>
+                    <state_interface name="linear_acceleration.z"/>
+                </sensor>
+            </xacro:unless>
         </ros2_control>
+    <xacro:if value="$(arg is_sim)">
         <gazebo>
             <plugin filename="libgz_ros2_control-system.so" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
                 <robot_param>robot_description</robot_param>

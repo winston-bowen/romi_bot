@@ -26,8 +26,8 @@ def robot_parameters(context):
         rewrites["local_costmap.local_costmap.ros__parameters.voxel_layer.observation_sources"] = "scan depth"
         nodes.append(Node(package="romi_bot_navigation", executable="depth_obstacles.py",
                           parameters=[{"use_sim_time": LaunchConfiguration("use_sim_time")}],
-                          remappings=[("/camera/depth/image_raw", [LaunchConfiguration("depth_camera"), "/image_raw"]),
-                                      ("/camera/depth/camera_info", [LaunchConfiguration("depth_camera"), "/camera_info"])]))
+                          remappings=[("/camera/depth0/image_raw", [LaunchConfiguration("depth_camera"), "/image_raw"]),
+                                      ("/camera/depth0/camera_info", [LaunchConfiguration("depth_camera"), "/camera_info"])]))
 
     if not rewrites:
         return []
@@ -53,7 +53,7 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument("robot", default_value="romi_bot", choices=["romi_bot", "rosmaster_x3_plus"]),
         DeclareLaunchArgument("depth_obstacles", default_value="false", choices=["true", "false"]),
-        DeclareLaunchArgument("depth_camera", default_value="/camera/depth",
+        DeclareLaunchArgument("depth_camera", default_value="/camera/depth0",
                               description="Where the depth camera's image_raw and camera_info are, for depth_obstacles"),
         OpaqueFunction(function=robot_parameters),
         navigation,

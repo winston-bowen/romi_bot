@@ -4,10 +4,11 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction, SetEnvironmentVariable, TimerAction
-from launch.conditions import IfCondition
-from launch.substitutions import AndSubstitution, LaunchConfiguration, NotSubstitution
+from launch.conditions import IfCondition, LaunchConfigurationEquals
+from launch.substitutions import AndSubstitution, LaunchConfiguration, NotSubstitution, PathJoinSubstitution
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
+from launch_ros.substitutions import FindPackageShare
 
 
 def package_launch(package, launch_file, arguments=None, condition=None):
@@ -18,18 +19,36 @@ def package_launch(package, launch_file, arguments=None, condition=None):
     )
 
 
+# The X3 Plus's A1, on its CP2102 adapter (the Romi's is /dev/rplidar, a udev link on its Raspberry Pi).
+X3_PLUS_LIDAR = "/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0"
+
+
 def lidar(context):
-    """rplidar_ros on /dev/rplidar, where this computer has one (the robot's own); started again if it stops."""
-    if not os.path.exists("/dev/rplidar"):
-        return [LogInfo(msg="No /dev/rplidar here: running without the lidar")]
-    return [Node(
+    """rplidar_ros on the robot's lidar, where this computer has it (the robot's own); started again if it stops.
+    The X3 Plus's lidar sees parts of the robot, so its scan goes to /scan through laser_filters, as in simulation."""
+    x3_plus = LaunchConfiguration("robot").perform(context) == "rosmaster_x3_plus"
+    port = X3_PLUS_LIDAR if x3_plus else "/dev/rplidar"
+    if not os.path.exists(port):
+        return [LogInfo(msg=f"No {port} here: running without the lidar")]
+    rplidar = Node(
         package="rplidar_ros",
         executable="rplidar_composition",
         name="rplidar_node",
-        parameters=[os.path.join(get_package_share_directory("romi_bot_bringup"), "config", "rplidar_a1.yaml")],
+        parameters=[os.path.join(get_package_share_directory("romi_bot_bringup"), "config", "rplidar_a1.yaml"),
+                    *([{"serial_port": port, "frame_id": "laser_link"}] if x3_plus else [])],
+        remappings=[("scan", "scan_unfiltered")] if x3_plus else [],
         output="screen",
         respawn=True,
         respawn_delay=2.0,
+    )
+    if not x3_plus:
+        return [rplidar]
+    return [rplidar, Node(
+        package="laser_filters",
+        executable="scan_to_scan_filter_chain",
+        parameters=[PathJoinSubstitution([FindPackageShare("rosmaster_x3_plus_description"), "config",
+                                          "scan_filter.yaml"])],
+        remappings=[("scan", "scan_unfiltered"), ("scan_filtered", "scan")],
     )]
 
 
@@ -37,6 +56,9 @@ def cameras(context):
     """camera_ros for the stereo camera's two IMX219s, where this computer has them (the robot's own): camera1 is the
     left eye, libcamera's camera 1, and camera2 the right, camera 0. Both in one process: a camera_ros process that
     starts resets the other camera's image flips."""
+    if LaunchConfiguration("robot").perform(context) == "rosmaster_x3_plus":
+        # the X3 Plus's HP60C depth camera, where its driver is built
+        return [package_launch("rosmaster_x3_plus_firmware", "camera.launch.py")]
     if len(glob.glob("/sys/bus/i2c/drivers/imx219/*-0010")) < 2:
         return [LogInfo(msg="No stereo camera here: running without the cameras")]
 
@@ -86,11 +108,18 @@ def generate_launch_description():
     # visual_slam's RTAB-Map takes the place of both AMCL and slam_toolbox
     lidar_mapping = IfCondition(AndSubstitution(NotSubstitution(visual_slam), use_slam))
     amcl = IfCondition(AndSubstitution(NotSubstitution(visual_slam), NotSubstitution(use_slam)))
-    wall_time = {"use_sim_time": "false"}
+    robot = LaunchConfiguration("robot")
+    wall_time = {"use_sim_time": "false", "robot": robot}
 
-    hardware = package_launch(
-        "romi_bot_firmware", "hardware_interface.launch.py", {"board_address": LaunchConfiguration("board_address")}
-    )
+    hardware = [
+        package_launch("romi_bot_firmware", "hardware_interface.launch.py",
+                       {"board_address": LaunchConfiguration("board_address")},
+                       LaunchConfigurationEquals("robot", "romi_bot")),
+        package_launch("rosmaster_x3_plus_firmware", "hardware_interface.launch.py",
+                       {"serial_port": LaunchConfiguration("serial_port"),
+                        "arm_counts_per_second": LaunchConfiguration("arm_counts_per_second")},
+                       LaunchConfigurationEquals("robot", "rosmaster_x3_plus")),
+    ]
 
     def rviz(config, condition):
         return Node(
@@ -103,6 +132,14 @@ def generate_launch_description():
 
     want_rviz = LaunchConfiguration("rviz")
     return LaunchDescription([
+        DeclareLaunchArgument("robot", default_value="romi_bot", choices=["romi_bot", "rosmaster_x3_plus"],
+                              description="romi_bot: the Romi's BeagleBone Blue; rosmaster_x3_plus: the X3 Plus's "
+                                          "driver board"),
+        DeclareLaunchArgument("serial_port", default_value="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
+                              description="The X3 Plus's driver board's USB serial port"),
+        DeclareLaunchArgument("arm_counts_per_second", default_value="120",
+                              description="The fastest the X3 Plus's board moves an arm servo, counts/s (about 12 "
+                                          "a degree); the board caps it at 300"),
         DeclareLaunchArgument("visual_slam", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("stereo_odometry", default_value="off", choices=["off", "observe", "fuse"]),
         DeclareLaunchArgument("use_slam", default_value="false",
@@ -118,9 +155,10 @@ def generate_launch_description():
                               description="Network interface ROS talks on, where this computer has it; "
                                           "the default is the robot's Wi-Fi, on its Raspberry Pi"),
         OpaqueFunction(function=network_interface),
-        hardware,
+        *hardware,
         # the controllers once the controller manager is up, then the rest
-        TimerAction(period=4.0, actions=[package_launch("romi_bot_controller", "controller.launch.py")]),
+        TimerAction(period=4.0, actions=[package_launch("romi_bot_controller", "controller.launch.py",
+                                                         {"robot": robot})]),
         TimerAction(period=10.0, actions=[
             package_launch("romi_bot_controller", "teleop.launch.py", wall_time),
             package_launch("romi_bot_localization", "local_localization.launch.py", wall_time),

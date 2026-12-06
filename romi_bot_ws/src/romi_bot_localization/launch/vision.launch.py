@@ -34,12 +34,15 @@ def vision(context):
         for stream in ("color", "depth"):
             nodes.append(Node(package="image_proc", executable="rectify_node", namespace="camera/" + stream,
                               parameters=[clock], remappings=[("image", "image_raw")]))
-        nodes.append(Node(package="depth_image_proc", executable="register_node", parameters=[clock],
-                          remappings=[("depth/image_rect", "/camera/depth/image_rect"),
-                                      ("depth/camera_info", "/camera/depth/camera_info"),
-                                      ("rgb/camera_info", "/camera/color/camera_info"),
+        # the depth camera's pixels are fewer per degree than the color camera's: filled, registering them leaves no
+        # holes between them for the cloud to lose
+        nodes.append(Node(package="depth_image_proc", executable="register_node",
+                          parameters=[clock, {"fill_upsampling_holes": True}],
+                          remappings=[("depth/image_rect", "/camera/depth0/image_rect"),
+                                      ("depth/camera_info", "/camera/depth0/camera_info"),
+                                      ("rgb/camera_info", "/camera/rgb0/camera_info"),
                                       ("depth_registered/image_rect", "/camera/registered_depth")]))
-        images = [("rgb/image", "/camera/color/image_rect"), ("rgb/camera_info", "/camera/color/camera_info"),
+        images = [("rgb/image", "/camera/rgb0/image_rect"), ("rgb/camera_info", "/camera/rgb0/camera_info"),
                   ("depth/image", "/camera/registered_depth")]
     if odometry:
         # its status line for every frame is too much for a launch's terminal; the warnings stay
@@ -58,6 +61,10 @@ def vision(context):
                                              # free space along the lidar's rays: without it only cells under the
                                              # floor the cameras see are free, and an RGB-D camera looking ahead sees none
                                              "Grid/RayTracing": "true",
+                                             # the 3D map: cloud_map (cloud_obstacles and cloud_ground) and an OctoMap
+                                             # (octomap_full, octomap_occupied_space, ...) come from the same local
+                                             # grids as /map, and are made only while something subscribes to them
+                                             "Grid/3D": "true",
                                              "database_path": os.path.expanduser(value("visual_database")),
                                              "Reg/Force3DoF": "true", "publish_tf": True}],
                           remappings=[("rgbd_image", "/vision/rgbd_image"), ("odom", "/odometry/filtered"), ("scan", "/scan"), ("map", "/map")]))

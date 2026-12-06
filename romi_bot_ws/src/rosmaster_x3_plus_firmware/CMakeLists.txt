@@ -1,0 +1,28 @@
+cmake_minimum_required(VERSION 3.10)
+project(rosmaster_x3_plus_firmware)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  add_compile_options(-Wall -Wextra -Wpedantic -Werror)
+endif()
+
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(rclcpp_lifecycle REQUIRED)
+find_package(hardware_interface REQUIRED)
+find_package(pluginlib REQUIRED)
+
+# The X3 Plus's ros2_control hardware, talking to the program on its Yahboom
+# driver board over the board's USB serial port.
+add_library(${PROJECT_NAME} SHARED src/board_link.cpp src/rosmaster_x3_plus_interface.cpp)
+target_include_directories(${PROJECT_NAME} PRIVATE include)
+ament_target_dependencies(${PROJECT_NAME} hardware_interface pluginlib rclcpp rclcpp_lifecycle)
+pluginlib_export_plugin_description_file(hardware_interface rosmaster_x3_plus_firmware.xml)
+
+install(TARGETS ${PROJECT_NAME} DESTINATION lib)
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
+
+ament_export_libraries(${PROJECT_NAME})
+ament_export_dependencies(hardware_interface pluginlib rclcpp rclcpp_lifecycle)
+ament_package()

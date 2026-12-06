@@ -1,0 +1,81 @@
+#pragma once
+
+#include "rosmaster_x3_plus_firmware/board_link.hpp"
+
+#include <hardware_interface/system_interface.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <rclcpp_lifecycle/node_interfaces/lifecycle_node_interface.hpp>
+
+#include <array>
+#include <chrono>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace rosmaster_x3_plus_firmware
+{
+
+using CallbackReturn = rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn;
+
+// The real X3 Plus's ros2_control hardware: its wheels, arm, gripper and IMU,
+// through the program on its Yahboom driver board (embedded_robotics) over
+// the board's USB serial port. What romi_bot_firmware's RomiBotInterface is
+// to the Romi's BeagleBone Blue.
+//
+// The board holds each wheel at the commanded speed itself and moves the
+// servos toward their targets no faster than arm_counts_per_second. The arm
+// is only commanded once every servo has reported where it is, so it never
+// starts from a guessed position.
+class RosmasterX3PlusInterface : public hardware_interface::SystemInterface
+{
+public:
+  RosmasterX3PlusInterface();
+
+  CallbackReturn on_init(const hardware_interface::HardwareComponentInterfaceParams & params) override;
+  CallbackReturn on_activate(const rclcpp_lifecycle::State & previous_state) override;
+  CallbackReturn on_deactivate(const rclcpp_lifecycle::State & previous_state) override;
+  std::vector<hardware_interface::StateInterface> export_state_interfaces() override;
+  std::vector<hardware_interface::CommandInterface> export_command_interfaces() override;
+  hardware_interface::return_type read(const rclcpp::Time & time, const rclcpp::Duration & period) override;
+  hardware_interface::return_type write(const rclcpp::Time & time, const rclcpp::Duration & period) override;
+
+  // Servo counts <-> joint radians, as Yahboom's Rosmaster_Lib and
+  // yahboomcar_bringup convert them. servo is 1..6: arm_joint1..5, grip_joint.
+  static double servo_to_joint(int servo, double counts);
+  static double joint_to_servo(int servo, double radians);
+
+private:
+  enum class Role { wheel, servo, other };
+  struct Joint
+  {
+    Joint();
+    Role role;
+    int index;  // the board's motor 0..3 (M1..M4) or servo 1..6
+    double command;
+    double position;
+    double velocity;
+    // A servo's position when its velocity was last worked out.
+    double previous_position;
+  };
+
+  void send_wheels();
+  void send_arm();
+
+  rclcpp::Logger logger_;
+  std::unique_ptr<BoardLink> link_;
+  std::string serial_port_;
+  std::uint16_t arm_counts_per_second_;
+  std::vector<Joint> joints_;
+  // The IMU: orientation x, y, z, w (none: the board has no fusion),
+  // angular velocity x, y, z, linear acceleration x, y, z.
+  std::array<double, 10> imu_;
+  bool arm_enabled_;
+  // When the servos' velocities were last worked out, by the board's clock.
+  std::uint32_t velocity_board_ms_;
+  bool have_velocity_sample_;
+  std::chrono::steady_clock::time_point last_wheels_sent_;
+  std::chrono::steady_clock::time_point last_arm_sent_;
+  std::chrono::steady_clock::time_point last_stale_warning_;
+};
+
+}  // namespace rosmaster_x3_plus_firmware
