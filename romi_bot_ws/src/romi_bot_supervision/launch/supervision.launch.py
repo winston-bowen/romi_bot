@@ -3,6 +3,10 @@ from ament_index_python.packages import get_package_share_directory
 from launch_ros.actions import Node
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
+from launch.actions import IncludeLaunchDescription
+from launch.conditions import IfCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch_ros.substitutions import FindPackageShare
 import os
 
 
@@ -35,6 +39,15 @@ def generate_launch_description():
         "{'romi_bot': '/camera1/image_raw', 'rosmaster_x3_plus': '/camera/color/image_raw'}['",
         LaunchConfiguration("robot"), "']"])
 
+    parcel_delivery = PythonExpression([
+        "'", LaunchConfiguration("robot"), "' == 'rosmaster_x3_plus' and '",
+        LaunchConfiguration("use_sim_time"), "'.lower() == 'true'"])
+    moveit = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(PathJoinSubstitution([
+            FindPackageShare("rosmaster_x3_plus_moveit_config"), "launch", "move_group.launch.py"])),
+        condition=IfCondition(parcel_delivery),
+        launch_arguments={"use_sim_time": "true", "rviz": "false"}.items())
+
     supervisor = Node(
         package="romi_bot_supervision",
         executable="supervisor.py",
@@ -43,6 +56,7 @@ def generate_launch_description():
         parameters=[
             {"places_file": LaunchConfiguration("places_file"),
              "use_sim_time": LaunchConfiguration("use_sim_time"),
+             "parcel_delivery": parcel_delivery,
              "camera_topic": camera_topic}
             ],
     )
@@ -68,6 +82,7 @@ def generate_launch_description():
         token_arg,
         mock_arg,
         robot_arg,
+        moveit,
         supervisor,
         bridge,
     ])

@@ -47,7 +47,12 @@ def nodes(context):
                     config.planning_pipelines, config.joint_limits, {"use_sim_time": use_sim_time}],
         condition=IfCondition(LaunchConfiguration("rviz")),
     )
-    return [move_group, rviz]
+    processes = [move_group, rviz]
+    if use_sim_time:
+        processes.append(Node(
+            package="rosmaster_x3_plus_moveit_config", executable="parcel_manipulator.py",
+            parameters=[{"use_sim_time": True}], output="screen"))
+    return processes
 
 
 def generate_launch_description():

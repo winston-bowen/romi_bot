@@ -43,7 +43,9 @@ Gazebo window, and about 1.35 times real time here.
 
 Once nav2 is up, about 40 s in, open http://localhost:8765/?token=411, press
 **Connect**, pick a destination and press **Start Delivery**. The robot's
-state goes from `navigation` to `delivered`.
+state goes from `navigation` to `delivered` on the Romi. For simulated parcel handling, pass
+`robot:=rosmaster_x3_plus` to both launches. The X3 Plus collects the parcel at Delivery Hub and
+reports delivery after placing it at the selected destination.
 
 From a phone on the same Wi-Fi, use this computer's address instead of
 `localhost` (`hostname -I` lists it), for example

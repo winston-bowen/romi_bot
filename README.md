@@ -106,7 +106,7 @@ between the fingers); in Gazebo the fingers follow `grip_joint` as its mimic
 joints. A parcel (`rosmaster_x3_plus_description/models/parcel`, a 30 mm cube)
 is held by a joint Gazebo makes from the hand to it on `std_msgs/Empty` on
 `/gripper/attach`, and drops on `/gripper/detach`; it starts attached, so detach
-it once it is spawned.
+it once it is spawned when testing the gripper manually.
 
 MoveIt plans the arm (`rosmaster_x3_plus_moveit_config`: the `arm` group up to
 `grasp_link`, between the fingers, pick_ik for its five joints, and the named
@@ -117,8 +117,18 @@ poses `up` and `rest`), and runs its plans on `arm_controller`:
 Pointing straight down, the arm reaches about 0.26 m ahead of `base_footprint`
 near the floor, less higher up.
 
-`supervision.launch.py robot:=rosmaster_x3_plus` takes the alert's photo from
-its colour camera.
+To run a parcel delivery in the X3 Plus simulation, start these launches in two
+terminals with this workspace sourced:
+
+    ros2 launch romi_bot_bringup simulation_and_navigation.launch.py robot:=rosmaster_x3_plus
+    ros2 launch romi_bot_supervision supervision.launch.py robot:=rosmaster_x3_plus token:=411
+
+Open http://localhost:8765/?token=411, press **Connect**, choose a destination
+such as **Main St**, then press **Start Delivery**. Supervision starts MoveIt.
+The robot goes to **Delivery Hub**, where Gazebo positions the cube 24 cm in
+front of the base. It picks up the cube, drives with its arm in the carry pose,
+and sets it down at the destination before reporting delivery. This simulation
+uses a known pickup pose. The wrist camera supplies the operator's alert photos.
 
 ## Making a map
 

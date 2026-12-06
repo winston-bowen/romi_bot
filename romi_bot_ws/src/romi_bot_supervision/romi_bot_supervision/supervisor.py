@@ -34,6 +34,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profi
 from rclpy.time import Time
 from sensor_msgs.msg import Image, LaserScan
 from std_msgs.msg import String
+from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformListener
 
 from romi_bot_supervision.situation_map import draw_situation_map
@@ -62,11 +63,16 @@ ERROR_TEXT = {
 # the robot has to get this much closer (metres) to count as progress: in distance_remaining after a recovery,
 # before it counts as navigating normally again, and in a straight line for the limit of no_progress_timeout
 PROGRESS_AFTER_RECOVERY = 0.3
-ACTIVE_STATES = ("navigation", "autonomous_recovery", "assisted_recovery", "waiting_for_intervention")
+ACTIVE_STATES = ("preparing_parcel", "picking_parcel", "placing_parcel", "navigation", "autonomous_recovery", "assisted_recovery", "waiting_for_intervention")
 STARTABLE_STATES = ("idle", "delivered", "cancellation")
 # nav2's recoveries that move the robot, as its behavior tree names them; the camera sees something else after each
 RECOVERY_MOVES = ("Spin", "BackUp")
 MAX_SNAPSHOTS = 5
+PARCEL_STEPS = {
+    "prepare": ("/parcel/prepare", "preparing_parcel", "Preparing a parcel at the Delivery Hub"),
+    "pick": ("/pick_parcel", "picking_parcel", "Picking up the parcel"),
+    "place": ("/place_parcel", "placing_parcel", "Placing the parcel at the destination"),
+}
 
 
 def yaw_of(orientation):
@@ -84,10 +90,23 @@ class DeliverySupervisor(Node):
         self.declare_parameter("camera_topic", "/camera1/image_raw")
         self.declare_parameter("scan_topic", "/scan")
         places_file = self.get_parameter("places_file").value
+        self.parcel_delivery = self.declare_parameter("parcel_delivery", False).value
+        self.hub = self.declare_parameter("pickup_location", "Delivery Hub").value
+        self.phase = "to_destination"
+        self.carrying = False
+        self.abort_requested = False
+        self.navigation_pending = False
+        self.pending_failure = None
+        self.parcel_future = None
+        self.parcel_clients = {
+            phase: self.create_client(Trigger, spec[0]) for phase, spec in PARCEL_STEPS.items()
+        } if self.parcel_delivery else {}
         self.frame_id = self.get_parameter("frame_id").value
         with open(places_file) as places_yaml:
             config = yaml.safe_load(places_yaml)
         self.places = config["places"]
+        if self.parcel_delivery and self.hub not in self.places:
+            raise ValueError(f"Pickup location {self.hub!r} is missing from {places_file}")
 
         self.state = {
             "robot_id": config.get("robot_id", "Rob"),
@@ -144,6 +163,8 @@ class DeliverySupervisor(Node):
         self.create_subscription(BehaviorTreeLog, "/behavior_tree_log", self.on_behavior_tree_log, 10)
         # a heartbeat, so the app sees the robot is alive even when nothing changes
         self.create_timer(1.0, self.publish_event)
+        if self.parcel_delivery:
+            self.create_timer(1.0, self.check_parcel_service)
         self.publish_event()
         self.get_logger().info(f"Delivery supervisor ready with places: {', '.join(self.places)}")
 
@@ -188,37 +209,115 @@ class DeliverySupervisor(Node):
             else:
                 self.first_path = None
                 self.update(destination=destination, failure_reason=None, last_ack=f"Starting delivery to {destination}")
-                self.send_goal("navigation", f"Delivering to {destination}")
+                self.phase = "to_hub" if self.parcel_delivery and not self.carrying else "to_destination"
+                self.run_phase()
         elif action == "retry_goal":
             if state != "waiting_for_intervention":
                 self.reject(action, f"robot is in {state}")
             else:
                 self.update(failure_reason=None, last_ack=f"Retrying delivery to {self.state['destination']}")
-                self.send_goal("assisted_recovery", f"Retrying delivery to {self.state['destination']}")
+                self.run_phase(retry=True)
         elif action == "alt_destination":
             if state != "waiting_for_intervention":
                 self.reject(action, f"robot is in {state}")
             elif destination not in self.places:
                 self.reject(action, f"unknown destination {destination!r}")
             else:
+                if self.phase == "place":
+                    self.reject(action, "retry placement or abort before changing destination")
+                    return
                 self.first_path = None
                 self.update(destination=destination, failure_reason=None, last_ack=f"Rerouting to {destination}")
-                self.send_goal("assisted_recovery", f"Rerouting to {destination}")
+                self.run_phase(retry=True)
         elif action == "abort_mission":
             if state not in ACTIVE_STATES:
                 self.reject(action, f"no mission is active (robot is in {state})")
             else:
-                self.goal_number += 1  # results of the cancelled goal no longer change the state
-                if self.goal_handle is not None:
-                    self.goal_handle.cancel_goal_async()
-                    self.goal_handle = None
-                self.update(state="cancellation", mission_status="Mission aborted, robot stopped",
-                            failure_reason=None, last_ack="Mission aborted")
+                self.abort_requested = True
+                self.update(state="cancelling", mission_status="Stopping the mission",
+                            last_ack="Abort requested")
+                if self.navigation_pending:
+                    if self.goal_handle is not None:
+                        self.goal_handle.cancel_goal_async()
+                elif self.parcel_future is not None:
+                    self.update(mission_status="Aborting after the current parcel operation stops")
+                else:
+                    self.finish_abort()
         else:
             self.reject(action, "unknown command")
 
     def reject(self, action, reason):
         self.update(last_ack=f"Rejected {action}: {reason}")
+
+    def finish_abort(self):
+        self.abort_requested = False
+        self.goal_number += 1
+        status = "Mission aborted"
+        if self.carrying:
+            status += ", holding the parcel for the next delivery"
+        self.update(state="cancellation", mission_status=status, failure_reason=None, last_ack=status)
+
+    def navigation_target(self):
+        return self.hub if self.phase == "to_hub" else self.state["destination"]
+
+    def run_phase(self, retry=False):
+        if self.phase not in PARCEL_STEPS:
+            target = self.navigation_target()
+            status = f"Going to {target} for pickup" if self.phase == "to_hub" else f"Delivering to {target}"
+            self.send_goal("assisted_recovery" if retry else "navigation", status)
+            return
+
+        name, state, description = PARCEL_STEPS[self.phase]
+        self.forget_stuck()
+        self.update(state=state, mission_status=description, failure_reason=None)
+        client = self.parcel_clients[self.phase]
+        if not client.service_is_ready():
+            self.parcel_failed(f"{name} service is unavailable")
+            return
+        self.parcel_future = client.call_async(Trigger.Request())
+        self.parcel_future.add_done_callback(self.on_parcel_result)
+
+    def check_parcel_service(self):
+        # A Trigger cannot be cancelled. Wait for its result before driving or accepting
+        # another mission. Detect a lost server, whose original reply can never arrive.
+        if self.parcel_future is not None and not self.parcel_clients[self.phase].service_is_ready():
+            future, self.parcel_future = self.parcel_future, None
+            future.cancel()
+            self.parcel_failed("parcel service disconnected; check the gripper and retry this step")
+
+    def parcel_failed(self, reason):
+        self.abort_requested = False
+        self.update(state="waiting_for_intervention", mission_status=PARCEL_STEPS[self.phase][2] + " failed",
+                    failure_reason=reason, snapshots=[], situation_map=None)
+
+    def on_parcel_result(self, future):
+        if future is not self.parcel_future:
+            return
+        self.parcel_future = None
+        try:
+            response = future.result()
+        except Exception as error:
+            self.parcel_failed(str(error))
+            return
+        if not response.success:
+            self.parcel_failed(response.message)
+            return
+        if self.phase == "pick":
+            self.carrying = True
+        elif self.phase == "place":
+            self.carrying = False
+        if self.abort_requested:
+            self.finish_abort()
+        elif self.phase == "place":
+            self.delivered()
+        else:
+            self.phase = {"prepare": "pick", "pick": "to_destination"}[self.phase]
+            self.first_path = None
+            self.run_phase()
+
+    def delivered(self):
+        self.update(state="delivered", mission_status=f"Delivered to {self.state['destination']}",
+                    failure_reason=None)
 
     # --- navigation ---
 
@@ -228,6 +327,7 @@ class DeliverySupervisor(Node):
             self.goal_handle = None
         self.goal_number += 1
         number = self.goal_number
+        self.pending_failure = None
         self.recoveries_seen = 0
         self.distance_at_recovery = None
         self.best_distance = None
@@ -242,7 +342,7 @@ class DeliverySupervisor(Node):
         if not self.navigate.wait_for_server(timeout_sec=2.0):
             self.fail(number, "navigation is not running")
             return
-        place = self.places[self.state["destination"]]
+        place = self.places[self.navigation_target()]
         goal = NavigateToPose.Goal()
         goal.pose.header.frame_id = self.frame_id
         goal.pose.header.stamp = self.get_clock().now().to_msg()
@@ -250,6 +350,7 @@ class DeliverySupervisor(Node):
         goal.pose.pose.position.y = float(place["y"])
         goal.pose.pose.orientation.z = math.sin(float(place.get("yaw", 0.0)) / 2.0)
         goal.pose.pose.orientation.w = math.cos(float(place.get("yaw", 0.0)) / 2.0)
+        self.navigation_pending = True
         future = self.navigate.send_goal_async(goal, feedback_callback=lambda msg: self.on_feedback(number, msg))
         future.add_done_callback(lambda done: self.on_goal_response(number, done))
 
@@ -260,19 +361,25 @@ class DeliverySupervisor(Node):
                 handle.cancel_goal_async()
             return
         if not handle.accepted:
+            self.navigation_pending = False
+            if self.abort_requested:
+                self.finish_abort()
+                return
             self.fail(number, "navigation rejected the goal")
             return
         self.goal_handle = handle
+        if self.abort_requested:
+            handle.cancel_goal_async()
         handle.get_result_async().add_done_callback(lambda done: self.on_result(number, done))
 
     def on_feedback(self, number, msg):
-        if number != self.goal_number:
+        if number != self.goal_number or self.abort_requested or self.pending_failure:
             return
         feedback = msg.feedback
         distance = feedback.distance_remaining
         pose = feedback.current_pose.pose
         self.robot_pose = (pose.position.x, pose.position.y, yaw_of(pose.orientation))
-        destination = self.state["destination"]
+        destination = self.navigation_target()
         if feedback.number_of_recoveries > self.recoveries_seen:
             # a recovery starts: the camera still faces what stopped the robot, before nav2's recoveries turn it
             if self.state["state"] == "navigation" or self.recoveries_seen == 0:
@@ -290,7 +397,7 @@ class DeliverySupervisor(Node):
             if self.distance_at_recovery is None:
                 self.distance_at_recovery = distance
             elif distance < self.distance_at_recovery - PROGRESS_AFTER_RECOVERY:
-                self.update(state="navigation", mission_status=f"Delivering to {destination}")
+                self.update(state="navigation", mission_status=self.goal_status)
 
         # nav2 keeps recovering for as long as clearing a costmap lets it plan again, which is forever when an
         # obstacle only the lidar sees blocks the destination; measured in a straight line, because the remaining
@@ -305,28 +412,37 @@ class DeliverySupervisor(Node):
             self.recoveries_at_progress = self.recoveries_seen
         elif (self.recoveries_seen > self.recoveries_at_progress
               and self.seconds_now() - self.progress_time > no_progress_timeout):
-            self.goal_number += 1  # the cancelled goal's result no longer changes the state
+            self.pending_failure = f"no progress toward {destination} for {no_progress_timeout:.0f} s"
             if self.goal_handle is not None:
                 self.goal_handle.cancel_goal_async()
-            self.fail(self.goal_number, f"no progress toward {destination} for {no_progress_timeout:.0f} s")
 
     def on_result(self, number, future):
         if number != self.goal_number:
             return
         self.goal_handle = None
+        self.navigation_pending = False
         response = future.result()
-        destination = self.state["destination"]
-        if response.status == GoalStatus.STATUS_SUCCEEDED:
-            self.update(state="delivered", mission_status=f"Delivered to {destination}", failure_reason=None)
+        if self.abort_requested:
+            self.finish_abort()
+        elif self.pending_failure:
+            self.fail(number, self.pending_failure)
+        elif response.status == GoalStatus.STATUS_SUCCEEDED:
+            if self.phase == "to_hub":
+                self.phase = "prepare"
+                self.run_phase()
+            elif self.parcel_delivery:
+                self.phase = "place"
+                self.run_phase()
+            else:
+                self.delivered()
         elif response.status == GoalStatus.STATUS_ABORTED:
             code = response.result.error_code
             reason = ERROR_TEXT.get(code, "navigation failed")
             if response.result.error_msg:
                 reason += f" ({response.result.error_msg})"
             self.fail(number, f"{reason} [error {code}]" if code else reason)
-        elif response.status == GoalStatus.STATUS_CANCELED:
-            self.update(state="cancellation", mission_status="Navigation was cancelled outside the app",
-                        failure_reason=None)
+        else:
+            self.fail(number, "navigation ended before reaching the goal")
 
     def seconds_now(self):
         # ROS time: Gazebo's clock in simulation, so the limits scale when the simulation runs faster
@@ -337,7 +453,7 @@ class DeliverySupervisor(Node):
             return
         self.goal_handle = None
         self.update(state="waiting_for_intervention",
-                    mission_status=f"Stuck on the way to {self.state['destination']}",
+                    mission_status=f"Stuck on the way to {self.navigation_target()}",
                     failure_reason=f"Autonomous recovery failed: {reason}",
                     snapshots=list(self.stuck_snapshots),
                     situation_map=self.situation_map())
@@ -430,7 +546,7 @@ class DeliverySupervisor(Node):
         no_path = np.empty((0, 2))
         path = next((path for path in (self.stuck_path, self.path) if path is not None), no_path)
         first_path = no_path if self.first_path is None else self.first_path
-        place = self.places[self.state["destination"]]
+        place = self.places[self.navigation_target()]
         image = draw_situation_map(self.map, robot, points, first_path, path, (float(place["x"]), float(place["y"])))
         return None if image is None else self.encoded(".png", image)
 

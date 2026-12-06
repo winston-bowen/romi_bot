@@ -25,6 +25,9 @@
   <exec_depend>python3-websockets</exec_depend>
   <exec_depend>romi_bot_navigation</exec_depend>
 
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>rosmaster_x3_plus_moveit_config</exec_depend>
+
   <export>
     <build_type>ament_cmake</build_type>
   </export>
