@@ -6,8 +6,8 @@
     <!-- the same arguments as romi_bot's model, so romi_bot_description's launches can start this one -->
     <xacro:arg name="is_sim" default="false"/>
     <xacro:arg name="cameras" default="true"/>
-    <!-- in the simulation the arm is rigid for now, straight up: without its controllers it would fold under gravity,
-         and Gazebo's physics ignores the gripper's mimic joints -->
+    <!-- in the simulation the gripper is rigid: Gazebo's physics ignores its mimic joints, and its light fingers
+         would swing free. The arm's joints are held by ros2_control (wheels.xacro) -->
     <material name="green"><color rgba="0.0 0.55 0.35 1"/></material>
     <material name="black"><color rgba="0.08 0.08 0.09 1"/></material>
     <material name="aluminium"><color rgba="0.8 0.8 0.82 1"/></material>
@@ -116,7 +116,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="arm_joint1" type="${'fixed' if '$(arg is_sim)' == 'true' else 'revolute'}">
+    <joint name="arm_joint1" type="revolute">
         <origin xyz="0.09825 0 0.102" rpy="0 0 0"/>
         <parent link="base_link"/>
         <child link="arm_link1"/>
@@ -149,7 +149,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="arm_joint2" type="${'fixed' if '$(arg is_sim)' == 'true' else 'revolute'}">
+    <joint name="arm_joint2" type="revolute">
         <origin xyz="0 0 0.0405" rpy="-1.5708 0 0"/>
         <parent link="arm_link1"/>
         <child link="arm_link2"/>
@@ -182,7 +182,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="arm_joint3" type="${'fixed' if '$(arg is_sim)' == 'true' else 'revolute'}">
+    <joint name="arm_joint3" type="revolute">
         <origin xyz="0 -0.0829 0" rpy="0 0 0"/>
         <parent link="arm_link2"/>
         <child link="arm_link3"/>
@@ -215,7 +215,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="arm_joint4" type="${'fixed' if '$(arg is_sim)' == 'true' else 'revolute'}">
+    <joint name="arm_joint4" type="revolute">
         <origin xyz="0 -0.0829 0" rpy="0 0 0"/>
         <parent link="arm_link3"/>
         <child link="arm_link4"/>
@@ -248,7 +248,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="arm_joint5" type="${'fixed' if '$(arg is_sim)' == 'true' else 'revolute'}">
+    <joint name="arm_joint5" type="revolute">
         <origin xyz="-0.00215 -0.17455 0" rpy="1.5708 0 0"/>
         <parent link="arm_link4"/>
         <child link="arm_link5"/>

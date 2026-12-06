@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <!-- The four 80 mm mecanum wheels on their motors' shafts, driven through ros2_control: Gazebo's in simulation.
-     The axles are where the wheels are in Yahboom's chassis mesh. -->
+     The axles are where the wheels are in Yahboom's chassis mesh. The arm's five joints are in the same ros2_control
+     system, held in position: in simulation they start straight up -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" xmlns:gz="http://gazebosim.org/schema">
     <xacro:property name="wheel_radius" value="0.040"/>
     <xacro:property name="wheel_width" value="0.042"/>
@@ -70,6 +71,18 @@
             <xacro:wheel_interfaces name="front_right"/>
             <xacro:wheel_interfaces name="rear_left"/>
             <xacro:wheel_interfaces name="rear_right"/>
+            <xacro:macro name="arm_interfaces" params="number">
+                <joint name="arm_joint${number}">
+                    <command_interface name="position"/>
+                    <state_interface name="position"/>
+                    <state_interface name="velocity"/>
+                </joint>
+            </xacro:macro>
+            <xacro:arm_interfaces number="1"/>
+            <xacro:arm_interfaces number="2"/>
+            <xacro:arm_interfaces number="3"/>
+            <xacro:arm_interfaces number="4"/>
+            <xacro:arm_interfaces number="5"/>
         </ros2_control>
         <gazebo>
             <plugin filename="libgz_ros2_control-system.so" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
