@@ -1,4 +1,5 @@
-# Hold button 4 (left bumper) to drive: left stick forward and back, right stick to turn.
+# Hold button 4 (left bumper) to drive: left stick forward and back, and sideways on the X3 Plus's mecanum wheels
+# (the Romi's wheel controller ignores sideways); right stick to turn.
 joy_node:
   ros__parameters:
     device_id: 0
@@ -11,8 +12,10 @@ teleop_twist_joy_node:
     enable_button: 4
     axis_linear:
       x: 1
+      y: 0
     scale_linear:
       x: 0.5
+      y: 0.5
     axis_angular:
       yaw: 3
     scale_angular:

@@ -78,7 +78,8 @@ Its four mecanum wheels drive through ros2_control's `mecanum_drive_controller`
 (`romi_bot_controller/config/rosmaster_x3_plus_controllers.yaml`), which takes
 velocities on `/rosmaster_x3_plus_controller/reference`, sideways included, and
 publishes `/rosmaster_x3_plus_controller/odometry`; the keyboard moves it
-sideways with Shift and the usual keys, the joystick only forward and turning.
+sideways with Shift and the usual keys, the joystick with the left stick's
+sideways push.
 Its other settings, chosen by `robot` in the launches:
 
 - the EKF also fuses its sideways speed (`romi_bot_localization/config/ekf_rosmaster_x3_plus.yaml`);
@@ -91,7 +92,14 @@ Its other settings, chosen by `robot` in the launches:
 In the simulation it has its IMU, lidar and Nuwa-HP60C depth camera (with
 `cameras:=true`): colour on `/camera/color/image_raw` and depth on
 `/camera/depth/image_raw` and `/camera/depth/points`, 640×480 at 20 frames per
-second. Its arm is rigid there, straight up, so the camera sees the ceiling.
+second. Its arm's five joints are held by ros2_control's `arm_controller`
+(a `joint_trajectory_controller`, started by `controller.launch.py`); the arm
+starts straight up, where the camera sees the ceiling, and its gripper is rigid
+in the simulation. To swing it into the pose it rests in on the robot, gripper
+and camera forward:
+
+    ros2 topic pub --once /arm_controller/joint_trajectory trajectory_msgs/msg/JointTrajectory "{joint_names: [arm_joint1, arm_joint2, arm_joint3, arm_joint4, arm_joint5], points: [{positions: [0.0, 1.2, -1.0, -1.4, 0.0], time_from_start: {sec: 3}}]}"
+
 `supervision.launch.py robot:=rosmaster_x3_plus` takes the alert's photo from
 its colour camera.
 
