@@ -4,7 +4,7 @@ The meshes use metres and Z up. Positive X points forward, toward the arm.
 
 | Hardware | Geometry in the robot description | Source |
 | --- | --- | --- |
-| Chassis, decks, mecanum wheels and arm | Yahboom's meshes from `yahboomcar_X3plus.urdf` (ROS 1 `yahboomcar_description`), simplified by vertex clustering at 1.5 mm. The stock camera mast, with its tilted bracket, is cut out of the base mesh. The wheels and the chassis below the middle deck are split off into `chassis.stl` and shown black, as on this robot. Yahboom publishes these files with no licence. | Yahboom's X3 Plus ROS 1 code |
+| Chassis, decks, mecanum wheels and arm | Yahboom's meshes from `yahboomcar_X3plus.urdf` (ROS 1 `yahboomcar_description`), simplified by vertex clustering at 1.5 mm. The stock camera mast, with its tilted bracket, is cut out of the base mesh. The chassis below the middle deck is split off into `chassis.stl`, and each wheel into `<wheel>_wheel.stl` centred on its axle, both shown black as on this robot. The axles are where the wheels are in Yahboom's mesh: 80 mm wheels, 0.205 m apart side to side, 0.220 m front to back. In Gazebo the base's collision is a box and each wheel's a sphere, gripping only along its rollers' direction. Yahboom publishes these files with no licence. | Yahboom's X3 Plus ROS 1 code |
 | Nuwa-HP60C depth camera and its mount | Box body with the rear heatsink fins: 90 × 19 mm face, 25 mm deep, 56.2 g. `hp60c_mount.dae` (`tools/generate_camera_mount.py`) holds it: Yahboom's angle-adjustable bracket, a 2 mm bent sheet 55 mm wide and 31.5 mm tall with its slot, hinged in its 61.5 × 20 × 10 mm fixed base, from Yahboom's drawing; under those, Yahboom's L-shaped camera plate on four brass standoffs and a round plate on the wrist, where the stock mono camera went. The plate's height, the standoffs and where the mount sits on the wrist are estimated from photos: the camera's centre is about 10 cm from the wrist. | [Yahboom HP60C page, drawings and bracket drawing](https://www.yahboom.store/products/hp60c) |
 | RPLIDAR A1 | romi_bot_description's A1 mesh. It stands on the middle deck under the arm's turret, where Yahboom's lidar goes, with its motor toward the back. | See romi_bot_description's `meshes/SOURCES.md` |
 | Yahboom ROS driver board (V4.0 on the robot) | `driver_board.dae`: Yahboom's STEP of the V3.0 board, in its colours, tessellated with Open CASCADE and simplified to 0.3 mm (`tools/convert_driver_board.py`). V4.0 has the same 85 × 56 mm outline; some parts differ, such as V4.0's white heatsink. Two of the STEP's 2,247 shells crash Open CASCADE and are left out. It stands on 10 mm standoffs on the middle deck, in front of the Jetson. | Yahboom's E15_ROS_Expansion_Board files, `4.3D Model File/ROS robot expansion board_V3.0.STEP`; [V4.0 size drawing](https://www.yahboom.store/products/ros-driver-board) |
@@ -16,7 +16,7 @@ The meshes use metres and Z up. Positive X points forward, toward the arm.
 
 ## Assumptions
 
-The base's mass and inertia are still Yahboom's (1.08 kg). They don't include the battery (725 g), the Jetson or the camera.
+The base's mass and inertia are still Yahboom's (1.08 kg), and each wheel's 0.1 kg is estimated. They don't include the battery (725 g), the Jetson or the camera.
 
 `tools/` regenerates the generated meshes (`python3 tools/generate_battery.py`, and so on); the board's conversion needs Open CASCADE's Python binding (`pip install cadquery-ocp`) and Yahboom's STEP.
 

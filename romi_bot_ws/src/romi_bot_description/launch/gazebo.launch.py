@@ -20,6 +20,7 @@ from launch.substitutions import (
     PythonExpression,
 )
 from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
 from launch_ros.parameter_descriptions import ParameterValue
 
 # Where the robot appears in each world, (x, y, yaw), when the launch does not
@@ -57,6 +58,7 @@ def generate_launch_description():
     description_share = get_package_share_directory("romi_bot_description")
     ros_gz_sim_share = get_package_share_directory("ros_gz_sim")
 
+    robot = LaunchConfiguration("robot")
     model = LaunchConfiguration("model")
     world_name = LaunchConfiguration("world_name")
     gui = LaunchConfiguration("gui")
@@ -137,7 +139,7 @@ def generate_launch_description():
         output="screen",
         arguments=[
             "-name",
-            "romi_bot",
+            robot,
             "-topic",
             "robot_description",
             "-x",
@@ -180,11 +182,17 @@ def generate_launch_description():
                 OnShutdown(on_shutdown=[stop_gazebo_servers(worlds_dir)])
             ),
             DeclareLaunchArgument(
+                "robot",
+                default_value="romi_bot",
+                choices=["romi_bot", "rosmaster_x3_plus"],
+                description="Which robot: its model is <robot>_description/urdf/<robot>.urdf.xacro",
+            ),
+            DeclareLaunchArgument(
                 "model",
-                default_value=os.path.join(
-                    description_share, "urdf", "romi_bot.urdf.xacro"
-                ),
-                description="Absolute path to the robot xacro file",
+                default_value=PathJoinSubstitution([
+                    FindPackageShare([robot, "_description"]), "urdf", [robot, ".urdf.xacro"],
+                ]),
+                description="Absolute path to the robot xacro file; overrides robot's",
             ),
             DeclareLaunchArgument(
                 "world_name",

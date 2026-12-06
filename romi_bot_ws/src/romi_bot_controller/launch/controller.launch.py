@@ -1,15 +1,22 @@
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    """Starts the wheel controller and the joint state broadcaster in the running controller manager."""
+    """Starts the robot's wheel controller, <robot>_controller, and the joint state broadcaster in the running
+    controller manager."""
+    robot = LaunchConfiguration("robot")
     spawners = [
         Node(
             package="controller_manager",
             executable="spawner",
             arguments=[controller, "--controller-manager", "/controller_manager"],
         )
-        for controller in ("joint_state_broadcaster", "romi_bot_controller")
+        for controller in ("joint_state_broadcaster", [robot, "_controller"])
     ]
-    return LaunchDescription(spawners)
+    return LaunchDescription([
+        DeclareLaunchArgument("robot", default_value="romi_bot", choices=["romi_bot", "rosmaster_x3_plus"]),
+        *spawners,
+    ])

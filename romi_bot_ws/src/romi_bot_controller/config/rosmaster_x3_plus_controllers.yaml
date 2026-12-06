@@ -1,0 +1,34 @@
+# The ROSMASTER X3 Plus's mecanum wheels. Simulation only so far, loaded by gz_ros2_control: it wants the
+# controller manager at the physics rate, and small_house.world steps every 0.005 s, so 200 Hz.
+controller_manager:
+  ros__parameters:
+    update_rate: 200 # Hz
+
+    rosmaster_x3_plus_controller:
+      type: mecanum_drive_controller/MecanumDriveController
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+
+rosmaster_x3_plus_controller:
+  ros__parameters:
+    front_left_wheel_command_joint_name: front_left_wheel_joint
+    front_right_wheel_command_joint_name: front_right_wheel_joint
+    rear_left_wheel_command_joint_name: rear_left_wheel_joint
+    rear_right_wheel_command_joint_name: rear_right_wheel_joint
+
+    # the model's wheels (rosmaster_x3_plus_description/urdf/wheels.xacro): 0.040 m radius, 0.205 m apart
+    # side to side and 0.220 m front to back, so 0.1025 + 0.110. They're 4.6 mm behind base_link's centre, too
+    # little to count.
+    kinematics:
+      wheels_radius: 0.040
+      sum_of_robot_center_projection_on_X_Y_axis: 0.2125
+
+    reference_timeout: 0.25 # s
+    base_frame_id: base_footprint
+    odom_frame_id: odom
+    # robot_localization's EKF publishes odom -> base_footprint
+    enable_odom_tf: false
+    pose_covariance_diagonal: [0.001, 0.001, 0.001, 0.001, 0.001, 0.01]
+    twist_covariance_diagonal: [0.001, 0.001, 0.001, 0.001, 0.001, 0.01]

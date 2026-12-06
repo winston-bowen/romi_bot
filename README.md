@@ -67,13 +67,25 @@ The model alone, with sliders for the wheels: `ros2 launch romi_bot_description 
 `rosmaster_x3_plus_description` is the X3 Plus as built here: Yahboom's mecanum
 base and arm, with a Nuwa-HP60C depth camera on the wrist, an RPLIDAR A1 on the
 middle deck, a Jetson Orin Nano Super in its case, a 4S battery and RGB lights.
-`meshes/SOURCES.md` lists each part's source and what is estimated. Its model in
-small_house, in Gazebo:
+`meshes/SOURCES.md` lists each part's source and what is estimated.
 
-    ros2 launch romi_bot_description gazebo.launch.py model:=$(ros2 pkg prefix rosmaster_x3_plus_description)/share/rosmaster_x3_plus_description/urdf/rosmaster_x3_plus.urdf.xacro cameras:=false
+`robot:=rosmaster_x3_plus` picks it instead of the Romi (`robot:=romi_bot`, the
+default) in `gazebo.launch.py`, `controller.launch.py` and `teleop.launch.py`.
+Its four mecanum wheels drive through ros2_control's `mecanum_drive_controller`
+(`romi_bot_controller/config/rosmaster_x3_plus_controllers.yaml`), which takes
+velocities on `/rosmaster_x3_plus_controller/reference`, sideways included, and
+publishes `/rosmaster_x3_plus_controller/odometry`:
 
-So far it only stands there: it has no wheels, controllers or sensors in the
-simulation yet, and its arm is rigid there, straight up.
+    ros2 launch romi_bot_description gazebo.launch.py robot:=rosmaster_x3_plus cameras:=false
+    ros2 launch romi_bot_controller controller.launch.py robot:=rosmaster_x3_plus
+    ros2 launch romi_bot_controller teleop.launch.py robot:=rosmaster_x3_plus use_sim_time:=true
+    # the keyboard: Shift with the usual keys moves sideways
+    ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true -r cmd_vel:=key_vel
+
+So far it has no lidar, IMU or camera in the simulation, and its arm is rigid
+there, straight up; the EKF, AMCL and nav2 still expect the Romi
+(`simulated_robot.launch.py` passes `robot` on, but its localization doesn't
+work for the X3 Plus yet). The joystick drives it forward and turning only.
 
 ## Making a map
 

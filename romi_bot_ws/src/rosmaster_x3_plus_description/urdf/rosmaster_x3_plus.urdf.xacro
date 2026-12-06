@@ -2,7 +2,7 @@
 <!-- Yahboom's ROSMASTER X3 Plus as built here: Yahboom's yahboomcar_X3plus.urdf (ROS 1 yahboomcar_description) with
      its meshes simplified, without the stock camera mast and wrist camera, and with this build's parts (build.xacro);
      sources and estimates in meshes/SOURCES.md -->
-<robot name="rosmaster_x3_plus" xmlns:xacro="http://www.ros.org/wiki/xacro">
+<robot name="rosmaster_x3_plus" xmlns:xacro="http://www.ros.org/wiki/xacro" xmlns:gz="http://gazebosim.org/schema">
     <!-- the same arguments as romi_bot's model, so romi_bot_description's launches can start this one -->
     <xacro:arg name="is_sim" default="false"/>
     <xacro:arg name="cameras" default="true"/>
@@ -16,6 +16,7 @@
     <material name="strap_orange"><color rgba="1.0 0.4 0.05 1"/></material>
 
     <xacro:include filename="build.xacro"/>
+    <xacro:include filename="wheels.xacro"/>
 
     <link name="base_footprint"/>
     <link name="imu_link"/>
@@ -47,9 +48,9 @@
         <xacro:build_parts/>
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0"/>
-            <geometry>
-                <mesh filename="package://rosmaster_x3_plus_description/meshes/collision/base_link.stl"/>
-            </geometry>
+            <!-- the decks and the chassis, above the wheels' reach: the wheels are links of their own -->
+            <origin xyz="0.0015 0 0.0065"/>
+            <geometry><box size="0.287 0.156 0.119"/></geometry>
         </collision>
     </link>
     <joint name="base_joint" type="fixed">

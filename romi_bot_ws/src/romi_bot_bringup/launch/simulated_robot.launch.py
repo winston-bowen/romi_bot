@@ -30,16 +30,17 @@ def rviz(config, condition):
 def generate_launch_description():
     """The robot in Gazebo: driving, the EKF, and AMCL in a map or slam_toolbox making one, with RViz."""
     use_slam = LaunchConfiguration("use_slam")
+    robot = LaunchConfiguration("robot")
     sim_time = {"use_sim_time": "true"}
 
     gazebo = package_launch(
         "romi_bot_description", "gazebo.launch.py",
-        {"world_name": LaunchConfiguration("world_name"), "gui": LaunchConfiguration("gui")},
+        {"world_name": LaunchConfiguration("world_name"), "gui": LaunchConfiguration("gui"), "robot": robot},
     )
     # once Gazebo has loaded its world and the robot
     after_gazebo = TimerAction(period=20.0, actions=[
-        package_launch("romi_bot_controller", "controller.launch.py"),
-        package_launch("romi_bot_controller", "teleop.launch.py", sim_time),
+        package_launch("romi_bot_controller", "controller.launch.py", {"robot": robot}),
+        package_launch("romi_bot_controller", "teleop.launch.py", {**sim_time, "robot": robot}),
         package_launch("romi_bot_localization", "local_localization.launch.py", sim_time),
         package_launch("romi_bot_localization", "global_localization.launch.py", sim_time, UnlessCondition(use_slam)),
         package_launch("romi_bot_mapping", "slam.launch.py", sim_time, IfCondition(use_slam)),
@@ -52,6 +53,8 @@ def generate_launch_description():
         DeclareLaunchArgument("world_name", default_value="small_house",
                               description="Gazebo world file name without its .world suffix"),
         DeclareLaunchArgument("gui", default_value="true", description="Start Gazebo's window"),
+        DeclareLaunchArgument("robot", default_value="romi_bot", choices=["romi_bot", "rosmaster_x3_plus"],
+                              description="Which robot to simulate"),
         gazebo,
         after_gazebo,
     ])
