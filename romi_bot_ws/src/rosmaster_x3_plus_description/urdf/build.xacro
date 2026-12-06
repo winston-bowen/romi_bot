@@ -216,5 +216,52 @@
                 <inertia ixx="0.00007" ixy="0" ixz="0" iyy="0.00002" iyz="0" izz="0.00007"/>
             </inertial>
         </link>
+
+        <!-- the colour and depth lenses on the face, ROS optical frames (z out of the lens, x right, y down). Which of
+             the face's apertures is which is estimated: colour the large central one, depth the one 27 mm to the right
+             as the camera sees it -->
+        <xacro:macro name="hp60c_lens" params="stream y">
+            <joint name="camera_${stream}_optical_joint" type="fixed">
+                <parent link="camera_link"/>
+                <child link="camera_${stream}_optical_frame"/>
+                <origin xyz="0.0106 ${y} 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+            </joint>
+            <link name="camera_${stream}_optical_frame"/>
+        </xacro:macro>
+        <xacro:hp60c_lens stream="color" y="0"/>
+        <xacro:hp60c_lens stream="depth" y="-0.027"/>
+
+        <!-- Gazebo's HP60C, to its datasheet: 640 x 480 at 20 frames per second, colour 64.4 deg wide, depth 73.8 deg
+             and 0.2 to 4 m; on /camera/color/... and /camera/depth/..., the depth's point cloud on .../image_raw/points -->
+        <xacro:if value="$(arg is_sim)"><xacro:if value="$(arg cameras)">
+            <gazebo reference="camera_link">
+                <sensor type="camera" name="hp60c_color">
+                    <always_on>true</always_on>
+                    <update_rate>20</update_rate>
+                    <pose>0.0106 0 0 0 0 0</pose>
+                    <topic>camera/color/image_raw</topic>
+                    <camera>
+                        <camera_info_topic>camera/color/camera_info</camera_info_topic>
+                        <optical_frame_id>camera_color_optical_frame</optical_frame_id>
+                        <horizontal_fov>${radians(64.4)}</horizontal_fov>
+                        <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+                        <clip><near>0.02</near><far>100</far></clip>
+                    </camera>
+                </sensor>
+                <sensor type="depth_camera" name="hp60c_depth">
+                    <always_on>true</always_on>
+                    <update_rate>20</update_rate>
+                    <pose>0.0106 -0.027 0 0 0 0</pose>
+                    <topic>camera/depth/image_raw</topic>
+                    <camera>
+                        <camera_info_topic>camera/depth/camera_info</camera_info_topic>
+                        <optical_frame_id>camera_depth_optical_frame</optical_frame_id>
+                        <horizontal_fov>${radians(73.8)}</horizontal_fov>
+                        <image><width>640</width><height>480</height><format>R_FLOAT32</format></image>
+                        <clip><near>0.2</near><far>4.0</far></clip>
+                    </camera>
+                </sensor>
+            </gazebo>
+        </xacro:if></xacro:if>
     </xacro:macro>
 </robot>

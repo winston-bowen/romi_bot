@@ -28,6 +28,12 @@ def generate_launch_description():
         description="Access token the app must send (?token=...); empty allows anyone on the network",
     )
     mock_arg = DeclareLaunchArgument("mock", default_value="false", description="Enable the UI's mock failure buttons")
+    robot_arg = DeclareLaunchArgument("robot", default_value="romi_bot", choices=["romi_bot", "rosmaster_x3_plus"],
+                                      description="Which robot: the camera its alerts show")
+    # the camera whose photo goes with an alert: the Romi's stereo camera's left eye, the X3 Plus's HP60C's colour
+    camera_topic = PythonExpression([
+        "{'romi_bot': '/camera1/image_raw', 'rosmaster_x3_plus': '/camera/color/image_raw'}['",
+        LaunchConfiguration("robot"), "']"])
 
     supervisor = Node(
         package="romi_bot_supervision",
@@ -36,7 +42,8 @@ def generate_launch_description():
         output="screen",
         parameters=[
             {"places_file": LaunchConfiguration("places_file"),
-             "use_sim_time": LaunchConfiguration("use_sim_time")}
+             "use_sim_time": LaunchConfiguration("use_sim_time"),
+             "camera_topic": camera_topic}
             ],
     )
 
@@ -60,6 +67,7 @@ def generate_launch_description():
         port_arg,
         token_arg,
         mock_arg,
+        robot_arg,
         supervisor,
         bridge,
     ])

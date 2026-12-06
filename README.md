@@ -88,8 +88,12 @@ Its other settings, chosen by `robot` in the launches:
   `laser_filters` drops points within the robot (`rosmaster_x3_plus_description/config/scan_filter.yaml`),
   from `/scan_unfiltered` to `/scan`.
 
-In the simulation it has its IMU and lidar, but not its depth camera yet, and
-its arm is rigid there, straight up.
+In the simulation it has its IMU, lidar and Nuwa-HP60C depth camera (with
+`cameras:=true`): colour on `/camera/color/image_raw` and depth on
+`/camera/depth/image_raw` and `/camera/depth/points`, 640×480 at 20 frames per
+second. Its arm is rigid there, straight up, so the camera sees the ceiling.
+`supervision.launch.py robot:=rosmaster_x3_plus` takes the alert's photo from
+its colour camera.
 
 ## Making a map
 

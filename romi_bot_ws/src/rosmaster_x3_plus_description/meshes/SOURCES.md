@@ -21,3 +21,5 @@ The base's mass and inertia are still Yahboom's (1.08 kg), and each wheel's 0.1 
 `tools/` regenerates the generated meshes (`python3 tools/generate_battery.py`, and so on); the board's conversion needs Open CASCADE's Python binding (`pip install cadquery-ocp`) and Yahboom's STEP.
 
 In the simulation the arm is rigid, straight up.
+
+The HP60C's colour lens is taken to be the large central aperture and its depth lens the one 27 mm to its right, as the camera sees it; the datasheet doesn't say which is which.

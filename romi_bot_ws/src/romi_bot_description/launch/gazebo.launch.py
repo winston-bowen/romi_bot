@@ -167,12 +167,19 @@ def generate_launch_description():
             "/stereo/right/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",
             "/stereo/left/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo",
             "/stereo/right/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo",
+            # the X3 Plus's HP60C depth camera
+            "/camera/color/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",
+            "/camera/color/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo",
+            "/camera/depth/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",
+            "/camera/depth/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo",
+            "/camera/depth/image_raw/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked",
         ],
         remappings=[
             ("/stereo/left/image_raw", "/camera1/image_raw"),
             ("/stereo/left/camera_info", "/camera1/camera_info"),
             ("/stereo/right/image_raw", "/camera2/image_raw"),
             ("/stereo/right/camera_info", "/camera2/camera_info"),
+            ("/camera/depth/image_raw/points", "/camera/depth/points"),
         ],
     )
 
