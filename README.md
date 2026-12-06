@@ -290,12 +290,9 @@ on `/camera/depth0/image_raw` and its point cloud on `/camera/depth0/points`,
 640×480, the same topics as in simulation. The driver chooses what to stream
 from its topics' names, which must keep `rgb0`, `depth0` and `points`; that is why
 the camera's topics are named so. Its SDK opens the camera's USB device
-directly, which only root may write on the Jetson unless the Jetson has
-Angstrong's udev rule (below), so the node runs as root in the container
-(sending by UDP, as other users' nodes can't open its shared memory).
-
-On the Jetson itself, Angstrong's rule for the HP60C (from
-`ascamera/scripts/angstrong-camera.rules`) lets any user open the camera:
+directly, which only root may write unless the Jetson has Angstrong's rule for
+the HP60C (from `ascamera/scripts/angstrong-camera.rules`), which lets any user
+open the camera. The Jetson has it, made with:
 
     echo 'SUBSYSTEMS=="usb", ATTRS{idVendor}=="3482", ATTRS{idProduct}=="6723", MODE="0666"' | sudo tee /etc/udev/rules.d/99-angstrong-hp60c.rules
     sudo udevadm control --reload-rules && sudo udevadm trigger

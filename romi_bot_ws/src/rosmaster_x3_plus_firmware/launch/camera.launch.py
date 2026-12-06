@@ -26,11 +26,9 @@ def camera(context):
             package="ascamera",
             executable="ascamera_node",
             namespace="camera",
-            # The SDK opens the camera's USB device directly, which only root may write on the robot's computer:
-            # the node runs as root in the container (sudo -E keeps ROS_DOMAIN_ID and the rest). Its messages go by
-            # UDP, not Fast DDS's shared memory, whose root-owned segments other users' nodes cannot open.
-            prefix=(f"sudo -E env LD_LIBRARY_PATH={libraries}:{os.environ.get('LD_LIBRARY_PATH', '')} "
-                    "FASTDDS_BUILTIN_TRANSPORTS=UDPv4"),
+            # The SDK opens the camera's USB device directly: Angstrong's udev rule on the robot's computer lets any
+            # user (README).
+            additional_env={"LD_LIBRARY_PATH": f"{libraries}:{os.environ.get('LD_LIBRARY_PATH', '')}"},
             parameters=[{
                 "confiPath": os.path.join(source, "configurationfiles"),
                 # the robot's model places the camera; with this off every message is in camera_ascamera_0
