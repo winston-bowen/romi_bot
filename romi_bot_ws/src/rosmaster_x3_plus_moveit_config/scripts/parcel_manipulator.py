@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick and place the X3 Plus simulation's 30 mm parcel relative to a stationary base."""
+"""Pick and place a 30 mm parcel relative to the stationary X3 Plus base."""
 import math
 from pathlib import Path
 import time
@@ -14,7 +14,8 @@ from threading import Condition, Event, Lock
 import rclpy
 from action_msgs.msg import GoalStatus
 from control_msgs.action import GripperCommand
-from geometry_msgs.msg import Pose
+from geometry_msgs.msg import PointStamped, Pose
+from rclpy.time import Time
 from moveit_msgs.action import MoveGroup
 from moveit_msgs.msg import (BoundingVolume, CollisionObject, Constraints, JointConstraint,
                              MoveItErrorCodes, OrientationConstraint, PositionConstraint)
@@ -68,7 +69,16 @@ class ParcelManipulator(Node):
     def __init__(self):
         super().__init__('parcel_manipulator')
         io = ReentrantCallbackGroup()
-        self.gz = GazeboNode()
+        self.simulated = self.get_parameter('use_sim_time').value
+        self.camera_pickup = self.declare_parameter('camera_pickup', not self.simulated).value
+        if self.simulated:
+            self.gz = GazeboNode()
+        if self.camera_pickup:
+            self.view = self.declare_parameter('pickup_view_joints', list(REST)).value
+            self.drop_view = self.declare_parameter('drop_view_joints', list(REST)).value
+            self.observed = Condition()
+            self.latest = None
+            self.create_subscription(PointStamped, 'parcel/center', self.on_center, 5, callback_group=io)
         self.create_service(Trigger, "parcel/prepare", self.prepare_request, callback_group=io)
         self.arm = ActionClient(self, MoveGroup, 'move_action', callback_group=io)
         self.gripper = ActionClient(self, GripperCommand, 'gripper_controller/gripper_cmd',
@@ -84,6 +94,33 @@ class ParcelManipulator(Node):
         self.released = False
         self.create_service(Trigger, 'pick_parcel', self.pick_request, callback_group=io)
         self.create_service(Trigger, 'place_parcel', self.place_request, callback_group=io)
+
+    def on_center(self, point):
+        if point.header.frame_id == BASE:
+            with self.observed:
+                self.latest = point
+                self.observed.notify_all()
+
+    def measure(self):
+        after = self.get_clock().now().nanoseconds
+
+        def fresh():
+            if self.latest is None:
+                return False
+            stamp = Time.from_msg(self.latest.header.stamp).nanoseconds
+            now = self.get_clock().now().nanoseconds
+            return after < stamp <= now and now - stamp < 500_000_000
+
+        with self.observed:
+            if not self.observed.wait_for(fresh, timeout=5.):
+                raise ManipulationError('No fresh parcel detection in the viewing pose')
+            p = self.latest.point
+            return p.x, p.y, p.z
+
+    def view_parcel(self, joints):
+        self.add_floor()
+        self.move('view parcel', joint_pose(joints))
+        return self.measure()
 
     def attachment_update(self, msg):
         if msg.data in ('attached', 'detached'):
@@ -142,6 +179,10 @@ class ParcelManipulator(Node):
         goal.command.position = position
         goal.command.max_effort = 10.
         result = self.action(self.gripper, goal, 'gripper')
+        return result
+
+    def grip_to(self, position):
+        result = self.grip(position)
         if abs(result.position - position) > 0.08:
             raise ManipulationError(f'Gripper stopped at {result.position:.3f}, target {position:.3f}')
 
@@ -218,6 +259,10 @@ class ParcelManipulator(Node):
     def prepare(self):
         if self.holding:
             raise ManipulationError('Gripper is carrying a parcel')
+        if not self.simulated:
+            self.view_parcel(self.view)
+            self.released = False
+            return
         world, models = self.model_poses()
         pose = self.floor_pose(models, 0.24, 0.)
         if 'parcel' not in models:
@@ -255,7 +300,52 @@ class ParcelManipulator(Node):
     def prepare_request(self, _, response):
         return self.run_operation(self.prepare, response, 'Parcel ready for pickup')
 
+    def camera_pick(self):
+        if self.holding:
+            self.move('carry', joint_pose(REST))
+            return
+        x, y, center_z = self.view_parcel(self.view)
+        if not (0.10 < x and math.hypot(x, y) <= 0.26 and 0.005 <= center_z <= 0.04):
+            raise ManipulationError('Measured parcel is outside the floor pickup workspace')
+        z = center_z + 0.011
+        self.released = False
+        self.grip_to(-1.2)
+        self.move('approach', tool_pose(x, y, z + 0.074))
+        self.move('grasp', tool_pose(x, y, z))
+        if self.simulated:
+            self.grip_to(-0.40)
+            self.set_attachment(True)
+        else:
+            result = self.grip(0.)
+            # Closing on the cube must leave an opening and report contact.
+            if not result.stalled or not -1.15 < result.position < -0.08:
+                self.grip_to(-1.2)
+                raise ManipulationError('Gripper did not confirm contact with a parcel')
+            self.holding = True
+        self.move('lift', tool_pose(x, y, z + 0.074))
+        self.move('carry', joint_pose(REST))
+
+    def camera_place(self):
+        if not self.released:
+            if not self.holding:
+                raise ManipulationError('No confirmed grasp for placement')
+            self.add_floor()
+            self.move('place', tool_pose(0.22, 0.10, 0.03))
+            # the fingers open before the cube is let go: freed while they still close around it, it falls past
+            # them and may topple
+            self.grip_to(-1.2)
+            if self.simulated:
+                self.set_attachment(False)
+            self.holding = False
+            self.released = True
+        observed = self.view_parcel(self.drop_view)
+        if math.dist(observed, (0.22, 0.10, 0.015)) > 0.05:
+            raise ManipulationError('Released parcel was not observed at the destination drop position')
+        self.move('stow', joint_pose(REST))
+
     def pick(self):
+        if self.camera_pickup:
+            return self.camera_pick()
         self.add_floor()
         if self.holding:
             if self.attachment != 'attached':
@@ -267,10 +357,10 @@ class ParcelManipulator(Node):
         if not self.parcel_near(0.24, 0., 0.02):
             raise ManipulationError('Parcel is outside the pickup position')
         self.released = False
-        self.grip(-1.2)
+        self.grip_to(-1.2)
         self.move('approach', tool_pose(0.24, 0., 0.10))
         self.move('grasp', tool_pose(0.24, 0., 0.026))
-        self.grip(-0.40)
+        self.grip_to(-0.40)
         self.set_attachment(True)
         try:
             self.move('lift', tool_pose(0.24, 0., 0.10))
@@ -279,7 +369,7 @@ class ParcelManipulator(Node):
             try:
                 self.move('return parcel to pickup', tool_pose(0.24, 0., 0.026))
                 self.set_attachment(False)
-                self.grip(-1.2)
+                self.grip_to(-1.2)
             except ManipulationError as recovery:
                 raise ManipulationError(f'{original}. Recovery failed: {recovery}') from original
             raise
@@ -287,6 +377,8 @@ class ParcelManipulator(Node):
             raise ManipulationError('Parcel detached during the lift')
 
     def place(self):
+        if self.camera_pickup:
+            return self.camera_place()
         if not self.released:
             if self.attachment != 'attached':
                 raise ManipulationError('No confirmed attached parcel to place')
@@ -295,7 +387,7 @@ class ParcelManipulator(Node):
             self.set_attachment(False)
             self.released = True
         # A retry after release can finish opening and stowing without grabbing again.
-        self.grip(-1.2)
+        self.grip_to(-1.2)
         self.move('stow', joint_pose(REST))
         if not self.parcel_near(0.22, 0.10, 0.07):
             raise ManipulationError('Released parcel is outside the destination drop position')

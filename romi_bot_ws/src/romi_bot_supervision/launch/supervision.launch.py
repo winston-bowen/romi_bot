@@ -40,13 +40,17 @@ def generate_launch_description():
         LaunchConfiguration("robot"), "']"])
 
     parcel_delivery = PythonExpression([
-        "'", LaunchConfiguration("robot"), "' == 'rosmaster_x3_plus' and '",
-        LaunchConfiguration("use_sim_time"), "'.lower() == 'true'"])
+        "'", LaunchConfiguration("robot"), "' == 'rosmaster_x3_plus'"])
+    camera_pickup_arg = DeclareLaunchArgument(
+        "camera_pickup", default_value="false", choices=["true", "false"],
+        description="X3 Plus in simulation: find the parcel by its AprilTag in the wrist camera, not by Gazebo's pose "
+                    "(the real robot always does)")
     moveit = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(PathJoinSubstitution([
             FindPackageShare("rosmaster_x3_plus_moveit_config"), "launch", "move_group.launch.py"])),
         condition=IfCondition(parcel_delivery),
-        launch_arguments={"use_sim_time": "true", "rviz": "false"}.items())
+        launch_arguments={"use_sim_time": LaunchConfiguration("use_sim_time"), "rviz": "false",
+                          "camera_pickup": LaunchConfiguration("camera_pickup")}.items())
 
     supervisor = Node(
         package="romi_bot_supervision",
@@ -82,6 +86,7 @@ def generate_launch_description():
         token_arg,
         mock_arg,
         robot_arg,
+        camera_pickup_arg,
         moveit,
         supervisor,
         bridge,

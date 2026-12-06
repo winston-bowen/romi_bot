@@ -3,8 +3,8 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
-from launch.conditions import IfCondition, UnlessCondition
-from launch.substitutions import LaunchConfiguration
+from launch.conditions import IfCondition
+from launch.substitutions import AndSubstitution, LaunchConfiguration, NotSubstitution
 from launch_ros.actions import Node
 
 
@@ -29,7 +29,10 @@ def rviz(config, condition):
 
 def generate_launch_description():
     """The robot in Gazebo: driving, the EKF, and AMCL in a map or slam_toolbox making one, with RViz."""
-    use_slam = LaunchConfiguration("use_slam")
+    visual_slam, use_slam = LaunchConfiguration("visual_slam"), LaunchConfiguration("use_slam")
+    # visual_slam's RTAB-Map takes the place of both AMCL and slam_toolbox
+    lidar_mapping = IfCondition(AndSubstitution(NotSubstitution(visual_slam), use_slam))
+    amcl = IfCondition(AndSubstitution(NotSubstitution(visual_slam), NotSubstitution(use_slam)))
     robot = LaunchConfiguration("robot")
     sim_time = {"use_sim_time": "true"}
 
@@ -43,12 +46,15 @@ def generate_launch_description():
         package_launch("romi_bot_controller", "teleop.launch.py", {**sim_time, "robot": robot}),
         package_launch("romi_bot_localization", "local_localization.launch.py", {**sim_time, "robot": robot}),
         package_launch("romi_bot_localization", "global_localization.launch.py", {**sim_time, "robot": robot},
-                       UnlessCondition(use_slam)),
-        package_launch("romi_bot_mapping", "slam.launch.py", sim_time, IfCondition(use_slam)),
-        rviz("mapping.rviz", UnlessCondition(use_slam)),
-        rviz("slam.rviz", IfCondition(use_slam)),
+                       amcl),
+        package_launch("romi_bot_mapping", "slam.launch.py", sim_time, lidar_mapping),
+        rviz("mapping.rviz", amcl),
+        rviz("slam.rviz", lidar_mapping),
+        rviz("visual_slam.rviz", IfCondition(visual_slam)),
     ])
     return LaunchDescription([
+        DeclareLaunchArgument("visual_slam", default_value="false", choices=["true", "false"]),
+        DeclareLaunchArgument("stereo_odometry", default_value="off", choices=["off", "observe", "fuse"]),
         DeclareLaunchArgument("use_slam", default_value="false",
                               description="true: make a map with slam_toolbox; false: AMCL in map_name's map"),
         DeclareLaunchArgument("world_name", default_value="small_house",

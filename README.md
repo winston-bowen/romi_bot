@@ -238,3 +238,96 @@ ROS talks on the robot's Wi-Fi, `wlan0`, where the computer has one
 (`network_interface:=` names another). Cyclone DDS uses a single network
 interface; left to choose, on the Pi it took the board's USB network, which
 other computers can't reach, so RViz on another computer showed nothing.
+
+## Camera-based pickup and navigation
+
+### X3 Plus parcel pickup
+
+Use the supplied [AprilTag print file](romi_bot_ws/src/rosmaster_x3_plus_moveit_config/config/parcel_tag.svg)
+on the center of the 30 mm cube's top face. Print at actual size and measure the
+black square across its outside edges (22 mm by default). The detector uses the
+color image and calibrated camera info to estimate the tag pose. It projects the
+tag center into the depth camera, checks the observed surface range, and publishes
+the cube center on `/parcel/center` in `base_footprint` at exposure time.
+It accepts raw 16-bit depth in millimeters or 32-bit float depth in meters.
+
+For a camera-based simulated mission, launch in separate terminals:
+
+    ros2 launch romi_bot_bringup simulation_and_navigation.launch.py robot:=rosmaster_x3_plus cameras:=true depth_obstacles:=true
+    ros2 launch romi_bot_supervision supervision.launch.py robot:=rosmaster_x3_plus camera_pickup:=true token:=411
+
+The **Start Delivery** button runs the mission. Gazebo prepares the cube at the hub
+and supplies the grasp constraint. The wrist camera supplies the pickup target
+and observes the released tag at the destination. The default simulated mode still
+runs with cameras disabled.
+
+Physical X3 Plus supervision uses camera pickup automatically:
+
+    ros2 launch romi_bot_supervision supervision.launch.py robot:=rosmaster_x3_plus use_sim_time:=false token:=411
+
+The physical X3 Plus board driver is a separate integration. Its bringup must
+provide Nav2, timestamped joint states and robot TF, calibrated HP60C color
+and depth `image_raw` and `camera_info` under `/camera/color` and
+`/camera/depth` (published reliably, as each frame is about a megabyte), the
+`/arm_controller/follow_joint_trajectory` action, and
+`/gripper_controller/gripper_cmd`. The latter must report measured aperture
+in `grip_joint` radians and return a successful stalled result on contact.
+Validate this using the cube before enabling delivery.
+
+The launch accepts `perception_config:=/path/to/parcel_perception.yaml`. Use the
+[installed defaults](romi_bot_ws/src/rosmaster_x3_plus_moveit_config/config/parcel_perception.yaml)
+as a starting point. Measure the wrist-to-camera transform, then use the pickup
+and drop viewing poses on the stationary robot to compare `ros2 topic echo
+/parcel/center` against several measured cube positions. Both lenses must see
+the tag within their calibrated working ranges. A missing detection, conflicting
+depth, or unconfirmed grasp sends the mission to operator intervention.
+
+### Depth obstacles and persistent 3D maps
+
+`depth_obstacles:=true` on the X3 Plus navigation launch adds filtered depth
+returns to the local voxel costmap alongside the lidar. The points come from the
+depth image and its camera info (16-bit millimeters or 32-bit float meters), not
+from the driver's own point cloud: Gazebo's cloud, for one, is stamped with the
+optical frame but laid out in the camera's x-forward frame. Change
+`depth_camera:=` if the driver publishes `image_raw` and `camera_info` somewhere
+other than `/camera/depth`. Inspect `/navigation/depth_points` in RViz as the arm
+moves. The filter excludes the chassis, arm, gripper and cube using the
+transforms at image acquisition. The scan continues to cover the base when
+the wrist faces away from the travel direction.
+
+Add `visual_slam:=true` to the simulation or Romi hardware bringup for RTAB-Map
+mapping with stereo (Romi) or registered RGB-D (X3 Plus), lidar, and filtered
+odometry. RTAB-Map supplies the occupancy grid, with free space cleared along
+the lidar's rays, and the map-to-odom transform. It subscribes to the camera
+images reliably, so the camera drivers must publish them reliably (the default):
+a best-effort image is lost whole when one of its fragments is.
+The normal AMCL and SLAM Toolbox launches are disabled in this mode. Each
+robot gets its own persistent database in `~/.ros`; use
+`visual_database:=/absolute/path/to/site.db` for a different site. For an X3
+Plus with external hardware bringup, launch `romi_bot_localization vision.launch.py
+robot:=rosmaster_x3_plus visual_slam:=true` alongside its local EKF, with the
+external global localizer disabled.
+
+### Romi stereo odometry
+
+Calibrate the mounted pair together at the operating resolution (640×480).
+For example, for an 8×6 inner-corner board with 25 mm squares:
+
+    ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.025 --approximate 0.03 --ros-args -r left:=/camera1/image_raw -r right:=/camera2/image_raw -r left_camera:=/camera1 -r right_camera:=/camera2
+
+Load the resulting left/right stereo YAML files through `camera1_calibration`
+and `camera2_calibration` as file URLs. The right projection matrix must encode
+the measured baseline. Camera topics use sensor timestamps; the stereo
+synchronizer accepts at most 30 ms separation. Start in observation mode:
+
+    ros2 launch romi_bot_bringup real_robot_and_navigation.launch.py stereo_odometry:=observe camera1_calibration:=file:///home/ros/calibration/left.yaml camera2_calibration:=file:///home/ros/calibration/right.yaml
+
+Observe mode publishes `/visual_odometry` independently. For a repeatable
+comparison, record a loop that starts and ends on the same floor mark:
+
+    ros2 bag record -o romi_stereo_loop /camera1/image_raw /camera1/camera_info /camera2/image_raw /camera2/camera_info /scan /imu/out /romi_bot_controller/odom /tf /tf_static /visual_odometry /odometry/filtered
+
+Compare return-to-start error, visual tracking gaps during turns, and Pi load.
+Use `stereo_odometry:=fuse` to feed visual planar velocity and yaw rate to the
+wheel/IMU EKF. The EKF continues to publish the odom-to-base transform. Either
+mode works with or without persistent visual mapping; `off` is the default.

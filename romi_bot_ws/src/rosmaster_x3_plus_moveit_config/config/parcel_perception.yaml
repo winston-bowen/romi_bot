@@ -1,0 +1,9 @@
+parcel_detector:
+  ros__parameters:
+    tag_id: 0
+    tag_size: 0.022
+    parcel_height: 0.030
+parcel_manipulator:
+  ros__parameters:
+    pickup_view_joints: [-0.04, -0.1458, -1.5126, -1.5403, 0.0]
+    drop_view_joints: [-0.5682, -0.1143, -1.5556, -1.5293, 0.0]

@@ -16,6 +16,15 @@
         <geometry><box><size>0.03 0.03 0.03</size></box></geometry>
         <material><ambient>0.72 0.52 0.3 1</ambient><diffuse>0.72 0.52 0.3 1</diffuse></material>
       </visual>
+      <!-- the AprilTag (36h11, id 0, 22 mm) the wrist camera finds the cube by; the emissive map keeps it readable in any light -->
+      <visual name="top_tag">
+        <pose>0 0 0.0151 0 0 0</pose>
+        <geometry><plane><normal>0 0 1</normal><size>0.0275 0.0275</size></plane></geometry>
+        <material><pbr><metal><metalness>0</metalness><roughness>1</roughness>
+          <albedo_map>model://rosmaster_x3_plus_description/models/parcel/tag.png</albedo_map>
+          <emissive_map>model://rosmaster_x3_plus_description/models/parcel/tag.png</emissive_map>
+        </metal></pbr></material>
+      </visual>
     </link>
   </model>
 </sdf>

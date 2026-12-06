@@ -29,7 +29,7 @@ def moveit_config(is_sim):
 
 
 def nodes(context):
-    use_sim_time = LaunchConfiguration("use_sim_time").perform(context) == "true"
+    use_sim_time = LaunchConfiguration("use_sim_time").perform(context).lower() == "true"
     config = moveit_config("true" if use_sim_time else "false")
     move_group = Node(
         package="moveit_ros_move_group",
@@ -48,10 +48,14 @@ def nodes(context):
         condition=IfCondition(LaunchConfiguration("rviz")),
     )
     processes = [move_group, rviz]
-    if use_sim_time:
-        processes.append(Node(
-            package="rosmaster_x3_plus_moveit_config", executable="parcel_manipulator.py",
-            parameters=[{"use_sim_time": True}], output="screen"))
+    vision = not use_sim_time or LaunchConfiguration("camera_pickup").perform(context) == "true"
+    if vision:
+        processes.append(Node(package="rosmaster_x3_plus_moveit_config", executable="parcel_detector.py",
+                              parameters=[LaunchConfiguration("perception_config"), {"use_sim_time": use_sim_time}], output="screen"))
+    processes.append(Node(
+        package="rosmaster_x3_plus_moveit_config", executable="parcel_manipulator.py",
+        parameters=[LaunchConfiguration("perception_config"), {"use_sim_time": use_sim_time, "camera_pickup": vision}],
+        output="screen"))
     return processes
 
 
@@ -59,6 +63,9 @@ def generate_launch_description():
     """MoveIt's move_group for the X3 Plus's arm, with the robot and its controllers already running."""
     return LaunchDescription([
         DeclareLaunchArgument("use_sim_time", default_value="true"),
+        DeclareLaunchArgument("camera_pickup", default_value="false", choices=["true", "false"]),
+        DeclareLaunchArgument("perception_config", default_value=os.path.join(
+            get_package_share_directory("rosmaster_x3_plus_moveit_config"), "config", "parcel_perception.yaml")),
         DeclareLaunchArgument("rviz", default_value="false", description="RViz with MoveIt's motion planning"),
         OpaqueFunction(function=nodes),
     ])

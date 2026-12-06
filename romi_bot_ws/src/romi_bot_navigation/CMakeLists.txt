@@ -8,4 +8,6 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
+install(PROGRAMS scripts/depth_obstacles.py DESTINATION lib/${PROJECT_NAME})
+
 ament_package()

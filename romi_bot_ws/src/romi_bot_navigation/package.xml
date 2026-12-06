@@ -12,6 +12,12 @@
   <exec_depend>nav2_bringup</exec_depend>
   <exec_depend>ros2launch</exec_depend>
 
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs_py</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>tf2_sensor_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+
   <export>
     <build_type>ament_cmake</build_type>
   </export>
