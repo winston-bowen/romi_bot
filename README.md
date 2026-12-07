@@ -274,6 +274,7 @@ runtime (CUDA, cuDNN and TensorRT in the image):
       --device /dev/video0 --device /dev/video1 -v /dev/bus/usb:/dev/bus/usb \
       --device-cgroup-rule "c 189:* rmw" --device-cgroup-rule "c 81:* rmw" \
       -v /run/udev:/run/udev:ro --group-add dialout --group-add video \
+      -v /tmp/.X11-unix:/tmp/.X11-unix -v $HOME/.Xauthority:/home/ros/.Xauthority:ro -e DISPLAY=:1 \
       -v $HOME/romi_bot:/home/ros/romi_bot -e ROS_DOMAIN_ID=2 \
       ros2_docker_env:jetson_jazzy sleep infinity
 
@@ -281,6 +282,15 @@ runtime (CUDA, cuDNN and TensorRT in the image):
 
 The lidar is the A1 on its CP2102 adapter, through the same laser filter as in
 simulation (`/scan_unfiltered` to `/scan`).
+
+Windows from the container (`rqt_image_view`, RViz) open on the Jetson's VNC
+desktop, display `:1` (`tigervncserver :1 -geometry 1920x1080 -localhost no`
+on the Jetson; `vncviewer 10.0.0.152:1` from another computer). For the camera:
+
+    ros2 run rqt_image_view rqt_image_view /camera/rgb0/image_raw
+
+(`/camera/depth0/image_raw` for depth). Run it on the same ROS domain as the
+robot's launch.
 
 The real robot's launch runs on the Jetson, which has no display or terminal for
 the keyboard, so drive it from your own computer, on the robot's ROS domain:

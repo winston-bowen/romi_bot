@@ -121,7 +121,9 @@
         <parent link="base_link"/>
         <child link="arm_link1"/>
         <axis xyz="0 0 -1"/>
-        <limit lower="-1.5708" upper="1.5708" effort="100" velocity="1"/>
+        <!-- 1.148, not Yahboom's 1.5708: on this robot the base servo faces forward near the end of its travel and
+             reaches only about 66 degrees to the right (servo position 96; servo_offsets in wheels.xacro) -->
+        <limit lower="-1.5708" upper="1.148" effort="100" velocity="1"/>
     </joint>
     <link name="arm_link2">
         <inertial>
