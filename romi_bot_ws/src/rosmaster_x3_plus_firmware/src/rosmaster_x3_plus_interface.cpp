@@ -64,7 +64,9 @@ RosmasterX3PlusInterface::RosmasterX3PlusInterface()
   have_velocity_sample_{false},
   last_wheels_sent_{},
   last_arm_sent_{},
-  last_stale_warning_{}
+  last_stale_warning_{},
+  leds_subscription_{},
+  display_subscription_{}
 {
 }
 
@@ -138,6 +140,15 @@ CallbackReturn RosmasterX3PlusInterface::on_init(
       joints_[index].role = Role::servo;
       joints_[index].index = servos.at(name);
     }
+  }
+  // The LEDs: anything may publish their colours, which go to the board as they come.
+  if (auto node = get_node()) {
+    leds_subscription_ = node->create_subscription<std_msgs::msg::UInt8MultiArray>(
+      "/leds", 10, [this](const std_msgs::msg::UInt8MultiArray & message) {send_leds(message);});
+    // Latched, so the text written before this started is shown too.
+    display_subscription_ = node->create_subscription<std_msgs::msg::String>(
+      "/oled", rclcpp::QoS{1}.transient_local(),
+      [this](const std_msgs::msg::String & message) {send_display(message);});
   }
   link_ = std::make_unique<BoardLink>(serial_port_, [this](const std::string & line) {
       RCLCPP_INFO(logger_, "board: %s", line.c_str());
@@ -318,6 +329,38 @@ void RosmasterX3PlusInterface::send_wheels()
     payload.push_back(byte(speed, 8));
   }
   link_->send(message::wheel_speeds, payload);
+}
+
+void RosmasterX3PlusInterface::send_leds(const std_msgs::msg::UInt8MultiArray & message)
+{
+  const std::size_t count = std::min<std::size_t>(message.data.size() / 3, 255);
+  if (count == 0 || !link_) {
+    return;
+  }
+  for (std::size_t first = 0; first < count; first += message::leds_per_message) {
+    const std::size_t chunk = std::min(message::leds_per_message, count - first);
+    std::vector<std::uint8_t> payload{static_cast<std::uint8_t>(count), static_cast<std::uint8_t>(first)};
+    payload.insert(payload.end(), message.data.begin() + static_cast<std::ptrdiff_t>(first * 3),
+      message.data.begin() + static_cast<std::ptrdiff_t>((first + chunk) * 3));
+    link_->send(message::leds, payload);
+  }
+}
+
+void RosmasterX3PlusInterface::send_display(const std_msgs::msg::String & message)
+{
+  if (!link_) {
+    return;
+  }
+  std::istringstream text{message.data};
+  for (std::size_t line = 1; line <= message::display_lines; ++line) {
+    std::string content;
+    std::getline(text, content);  // a line beyond the text is blank, which clears it
+    std::vector<std::uint8_t> payload{static_cast<std::uint8_t>(line)};
+    for (const char character : content.substr(0, message::display_columns)) {
+      payload.push_back(character >= ' ' && character <= '~' ? static_cast<std::uint8_t>(character) : '?');
+    }
+    link_->send(message::display_text, payload);
+  }
 }
 
 void RosmasterX3PlusInterface::send_arm()

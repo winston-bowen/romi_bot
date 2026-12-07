@@ -12,12 +12,13 @@ find_package(rclcpp REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
 find_package(hardware_interface REQUIRED)
 find_package(pluginlib REQUIRED)
+find_package(std_msgs REQUIRED)
 
 # The X3 Plus's ros2_control hardware, talking to the program on its Yahboom
 # driver board over the board's USB serial port.
 add_library(${PROJECT_NAME} SHARED src/board_link.cpp src/rosmaster_x3_plus_interface.cpp)
 target_include_directories(${PROJECT_NAME} PRIVATE include)
-ament_target_dependencies(${PROJECT_NAME} hardware_interface pluginlib rclcpp rclcpp_lifecycle)
+ament_target_dependencies(${PROJECT_NAME} hardware_interface pluginlib rclcpp rclcpp_lifecycle std_msgs)
 pluginlib_export_plugin_description_file(hardware_interface rosmaster_x3_plus_firmware.xml)
 
 install(TARGETS ${PROJECT_NAME} DESTINATION lib)

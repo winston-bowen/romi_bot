@@ -5,6 +5,8 @@
 #include <hardware_interface/system_interface.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_lifecycle/node_interfaces/lifecycle_node_interface.hpp>
+#include <std_msgs/msg/string.hpp>
+#include <std_msgs/msg/u_int8_multi_array.hpp>
 
 #include <array>
 #include <chrono>
@@ -65,6 +67,10 @@ private:
 
   void send_wheels();
   void send_arm();
+  // /leds: red, green, blue for each LED of the chain, from the first.
+  void send_leds(const std_msgs::msg::UInt8MultiArray & message);
+  // /oled: up to four lines of text, one a line.
+  void send_display(const std_msgs::msg::String & message);
 
   rclcpp::Logger logger_;
   std::unique_ptr<BoardLink> link_;
@@ -82,6 +88,8 @@ private:
   std::chrono::steady_clock::time_point last_wheels_sent_;
   std::chrono::steady_clock::time_point last_arm_sent_;
   std::chrono::steady_clock::time_point last_stale_warning_;
+  rclcpp::Subscription<std_msgs::msg::UInt8MultiArray>::SharedPtr leds_subscription_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr display_subscription_;
 };
 
 }  // namespace rosmaster_x3_plus_firmware

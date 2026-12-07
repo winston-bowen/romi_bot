@@ -283,6 +283,18 @@ runtime (CUDA, cuDNN and TensorRT in the image):
 The lidar is the A1 on its CP2102 adapter, through the same laser filter as in
 simulation (`/scan_unfiltered` to `/scan`).
 
+The board also takes the X3 Plus's LEDs and OLED, through the same hardware
+interface:
+
+- `/leds` (`std_msgs/UInt8MultiArray`): red, green, blue for each LED of the
+  chain from the first, 0-255. The chain is the two 5-LED bars and the 14-LED
+  strip, 24 LEDs.
+- `/oled` (`std_msgs/String`, latched): up to four lines, one per line of text,
+  about 21 characters each; lines left out are blanked.
+
+The keyboard teleop's L steps the LEDs through off, white, red, green and blue,
+and it shows its speed, the arm joint picked and the LEDs' colour on the OLED.
+
 Windows from the container (`rqt_image_view`, RViz) open on the Jetson's VNC
 desktop, display `:1` (`tigervncserver :1 -geometry 1920x1080 -localhost no`
 on the Jetson; `vncviewer 10.0.0.152:1` from another computer). For the camera:

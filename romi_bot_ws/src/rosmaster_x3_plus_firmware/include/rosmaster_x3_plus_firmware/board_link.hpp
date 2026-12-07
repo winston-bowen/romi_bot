@@ -25,6 +25,11 @@ namespace message
 constexpr std::uint8_t wheel_speeds = 0x10;
 constexpr std::uint8_t arm_targets = 0x11;
 constexpr std::uint8_t arm_torque = 0x12;
+constexpr std::uint8_t leds = 0x13;
+constexpr std::size_t leds_per_message = 20;
+constexpr std::uint8_t display_text = 0x14;
+constexpr std::size_t display_lines = 4;
+constexpr std::size_t display_columns = 21;
 constexpr std::uint8_t state = 0x90;
 
 constexpr std::uint8_t drive_active = 0x01;

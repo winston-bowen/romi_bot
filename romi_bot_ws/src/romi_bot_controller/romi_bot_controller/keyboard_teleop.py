@@ -12,6 +12,10 @@ The node reads keys from two places:
   O/P open and close the gripper, H stands the arm straight up and R folds it
   to rest. Each press moves a little further, within the joint's limits from
   the robot's model; the board moves the arm slowly whatever is asked.
+* With ``leds`` set (the X3 Plus), L steps its LEDs through off, white, red,
+  green and blue, on /leds.
+* With ``oled`` set (the X3 Plus), the robot's OLED shows the keyboard's speed,
+  the arm joint picked and the LEDs' colour, on /oled.
 * The terminal that runs ``ros2 launch``.  Launch gives its child processes a
   pipe instead of the terminal as stdin, so the node reads its controlling
   terminal (/dev/tty).  It switches that terminal to unbuffered, no-echo input
@@ -38,7 +42,7 @@ from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import JointState
-from std_msgs.msg import String
+from std_msgs.msg import String, UInt8MultiArray
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 import xml.etree.ElementTree as ElementTree
 
@@ -64,6 +68,11 @@ GRIPPER_KEYS = {"o": -1, "p": 1}  # the gripper opens toward negative angles
 ARM_POSES = {"h": [0.0, 0.0, 0.0, 0.0, 0.0],      # straight up
              "r": [0.0, 1.2, -1.0, -1.4, 0.0]}    # folded, camera forward
 ARM_KEYS = set(ARM_SELECT_KEYS) | set(ARM_STEP_KEYS) | set(GRIPPER_KEYS) | set(ARM_POSES)
+
+# The LEDs (with the leds parameter): L steps through these colours, at led_brightness.
+LED_KEY = "l"
+LED_COLORS = [("off", (0, 0, 0)), ("white", (1, 1, 1)), ("red", (1, 0, 0)), ("green", (0, 1, 0)),
+              ("blue", (0, 0, 1))]
 ARROWS = {"A": "up", "B": "down", "C": "right", "D": "left"}
 
 TERMINAL_HELP = (
@@ -75,6 +84,7 @@ WINDOW_HELP = (
     "while turning left. Q/E/Z/C also drive in an arc, +/- change the speed and "
     "Space stops. The robot stops when you release the keys or leave this window."
 )
+LED_HELP = " L steps the LEDs through off, white, red, green and blue."
 ARM_HELP = (
     " Arm: 1-5 pick a joint, I/K move it, O/P open and close the gripper, "
     "H stands the arm straight up, R folds it to rest."
@@ -132,6 +142,11 @@ class KeyboardTeleop(Node):
         self.use_window = self.declare_parameter("window", True).value
         self.arm = self.declare_parameter("arm", False).value
         self.arm_step = self.declare_parameter("arm_step", 0.1).value
+        self.leds = self.declare_parameter("leds", False).value
+        self.led_count = self.declare_parameter("led_count", 24).value
+        self.led_brightness = self.declare_parameter("led_brightness", 80).value
+        self.led_color = 0
+        self.oled = self.declare_parameter("oled", False).value
 
         self.max_scale = min(max_linear / self.linear_speed, max_angular / self.angular_speed)
         self.scale = 1.0
@@ -155,6 +170,12 @@ class KeyboardTeleop(Node):
             self.create_subscription(String, "robot_description", self.robot_description, latched)
             self.arm_pub = self.create_publisher(JointTrajectory, "arm_controller/joint_trajectory", 10)
             self.gripper = ActionClient(self, GripperCommand, "gripper_controller/gripper_cmd")
+        if self.leds:
+            self.led_pub = self.create_publisher(UInt8MultiArray, "/leds", 10)
+        if self.oled:
+            latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+            self.oled_pub = self.create_publisher(String, "/oled", latched)
+            self.show_status()
 
     def open_terminal(self):
         """Start reading keys from the terminal.  Returns the reason it cannot, or None."""
@@ -238,8 +259,33 @@ class KeyboardTeleop(Node):
         lower, upper = self.limits.get(name, (-3.14, 3.14))
         return max(min(target, max(upper, current)), min(lower, current))
 
+    def show_status(self):
+        """The keyboard's state on the robot's OLED (four lines of about 21 characters)."""
+        if not self.oled:
+            return
+        lines = ["Keyboard teleop", f"{self.scale * self.linear_speed:.2f} m/s {self.scale * self.angular_speed:.2f} rad/s"]
+        if self.arm:
+            lines.append(f"Arm: joint {self.joint + 1}")
+        if self.leds:
+            lines.append(f"LEDs: {LED_COLORS[self.led_color][0]}")
+        self.oled_pub.publish(String(data="\n".join(lines)))
+
+    def led_key(self, key):
+        """Step the LEDs to the next colour on L. Returns False for any other key."""
+        if not self.leds or key != LED_KEY:
+            return False
+        self.led_color = (self.led_color + 1) % len(LED_COLORS)
+        name, (red, green, blue) = LED_COLORS[self.led_color]
+        level = max(0, min(255, int(self.led_brightness)))
+        self.led_pub.publish(UInt8MultiArray(data=[red * level, green * level, blue * level] * self.led_count))
+        self.get_logger().info(f"LEDs: {name}")
+        self.show_status()
+        return True
+
     def arm_key(self, key):
         """Act on an arm key. Returns False for any other key."""
+        if self.led_key(key):
+            return True
         if not self.arm or key not in ARM_KEYS:
             return False
         if not all(name in self.positions for name in ARM_JOINTS + [GRIPPER_JOINT]):
@@ -250,6 +296,7 @@ class KeyboardTeleop(Node):
         if key in ARM_SELECT_KEYS:
             self.joint = ARM_SELECT_KEYS[key]
             self.get_logger().info(f"Arm: {ARM_JOINTS[self.joint]} selected")
+            self.show_status()
         elif key in ARM_STEP_KEYS:
             name = ARM_JOINTS[self.joint]
             target = self.arm_target[self.joint] + ARM_STEP_KEYS[key] * self.arm_step
@@ -284,6 +331,7 @@ class KeyboardTeleop(Node):
         if scale != self.scale:
             self.scale = scale
             self.get_logger().info(f"Keyboard speed: {self.speed_text()}")
+            self.show_status()
 
     def speed_text(self):
         return (f"{self.scale * self.linear_speed:.2f} m/s, "
@@ -378,7 +426,7 @@ def run_window(node):
             self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint)
             self.setFocusPolicy(Qt.StrongFocus)
             self.setMinimumWidth(380)
-            help_text = QLabel(WINDOW_HELP + (ARM_HELP if node.arm else ""))
+            help_text = QLabel(WINDOW_HELP + (ARM_HELP if node.arm else "") + (LED_HELP if node.leds else ""))
             help_text.setWordWrap(True)
             self.status = QLabel()
             layout = QVBoxLayout(self)
@@ -466,7 +514,7 @@ def main():
             node.get_logger().warn(f"No window or terminal to read keys from ({no_terminal}); "
                                    "keyboard teleop disabled.")
             return
-        node.get_logger().info(TERMINAL_HELP + (ARM_HELP if node.arm else ""))
+        node.get_logger().info(TERMINAL_HELP + (ARM_HELP if node.arm else "") + (LED_HELP if node.leds else ""))
         node.create_timer(1.0 / node.rate, node.update)
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):

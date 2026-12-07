@@ -17,3 +17,7 @@ keyboard_teleop:
     # with arm (the X3 Plus, set by teleop.launch.py): how far each I/K press moves a joint, rad (the gripper twice
     # that)
     arm_step: 0.1
+    # with leds (the X3 Plus, set by teleop.launch.py): the LEDs on the board's chain (two 5-LED bars and the 14-LED
+    # strip) and how bright L lights them, 0-255
+    led_count: 24
+    led_brightness: 80

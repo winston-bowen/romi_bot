@@ -39,8 +39,10 @@ def generate_launch_description():
         output="screen",
         parameters=[os.path.join(config, "keyboard_teleop.yaml"), {
             "use_sim_time": use_sim_time,
-            # the X3 Plus's arm and gripper too
+            # the X3 Plus's arm, gripper and LEDs too
             "arm": PythonExpression(["'", LaunchConfiguration("robot"), "' == 'rosmaster_x3_plus'"]),
+            "leds": PythonExpression(["'", LaunchConfiguration("robot"), "' == 'rosmaster_x3_plus'"]),
+            "oled": PythonExpression(["'", LaunchConfiguration("robot"), "' == 'rosmaster_x3_plus'"]),
         }],
         remappings=[("cmd_vel", "key_vel")],
         condition=IfCondition(LaunchConfiguration("use_keyboard")),
