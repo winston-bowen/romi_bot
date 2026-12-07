@@ -29,10 +29,12 @@ constexpr auto stale_after = std::chrono::milliseconds{500};
 // over at least two of them.
 constexpr std::uint32_t servo_velocity_window_ms = 80;
 
-// The board's motors M1..M4: left front, left rear, right front, right rear.
+// The board's motors M1..M4 (0..3) as wired on this robot: rear right, front right, front left, rear left (not
+// Yahboom's documented left front, left rear, right front, right rear). The board turns each forward for a positive
+// speed (embedded_robotics' X3PlusWheels).
 const std::map<std::string, int> wheel_motors{
-  {"front_left_wheel_joint", 0}, {"rear_left_wheel_joint", 1},
-  {"front_right_wheel_joint", 2}, {"rear_right_wheel_joint", 3}};
+  {"rear_right_wheel_joint", 0}, {"front_right_wheel_joint", 1},
+  {"front_left_wheel_joint", 2}, {"rear_left_wheel_joint", 3}};
 const std::map<std::string, int> servos{
   {"arm_joint1", 1}, {"arm_joint2", 2}, {"arm_joint3", 3},
   {"arm_joint4", 4}, {"arm_joint5", 5}, {"grip_joint", 6}};
