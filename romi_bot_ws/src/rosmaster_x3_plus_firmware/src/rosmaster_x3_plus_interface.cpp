@@ -141,18 +141,31 @@ CallbackReturn RosmasterX3PlusInterface::on_init(
       joints_[index].index = servos.at(name);
     }
   }
+  link_ = std::make_unique<BoardLink>(serial_port_, [this](const std::string & line) {
+      RCLCPP_INFO(logger_, "board: %s", line.c_str());
+    });
   // The LEDs: anything may publish their colours, which go to the board as they come.
   if (auto node = get_node()) {
     leds_subscription_ = node->create_subscription<std_msgs::msg::UInt8MultiArray>(
       "/leds", 10, [this](const std_msgs::msg::UInt8MultiArray & message) {send_leds(message);});
+    buzzer_subscription_ = node->create_subscription<std_msgs::msg::UInt16>(
+      "/buzzer", 10, [this](const std_msgs::msg::UInt16 & command) {
+        if (link_) {
+          const auto duration = std::min<int>(command.data, 5000);
+          link_->send(message::buzzer, {byte(duration, 0), byte(duration, 8)});
+        }
+      });
+    battery_publisher_ = node->create_publisher<sensor_msgs::msg::BatteryState>("/battery_state", 10);
+    battery_overrange_publisher_ = node->create_publisher<std_msgs::msg::Bool>("/battery/overrange", 10);
+    key_publisher_ = node->create_publisher<std_msgs::msg::Bool>("/key1/pressed", 10);
+    key_count_publisher_ = node->create_publisher<std_msgs::msg::UInt32>("/key1/press_count", 10);
+    peripheral_timer_ = node->create_wall_timer(std::chrono::milliseconds{100},
+      [this] {publish_peripherals();});
     // Latched, so the text written before this started is shown too.
     display_subscription_ = node->create_subscription<std_msgs::msg::String>(
       "/oled", rclcpp::QoS{1}.transient_local(),
       [this](const std_msgs::msg::String & message) {send_display(message);});
   }
-  link_ = std::make_unique<BoardLink>(serial_port_, [this](const std::string & line) {
-      RCLCPP_INFO(logger_, "board: %s", line.c_str());
-    });
   RCLCPP_INFO(logger_, "the board on %s, arm at most %u servo counts/s, servo offsets %.3f %.3f %.3f %.3f %.3f %.3f rad",
     serial_port_.c_str(), arm_counts_per_second_, servo_offsets_[0], servo_offsets_[1], servo_offsets_[2],
     servo_offsets_[3], servo_offsets_[4], servo_offsets_[5]);
@@ -312,6 +325,45 @@ hardware_interface::return_type RosmasterX3PlusInterface::write(
     send_arm();
   }
   return hardware_interface::return_type::OK;
+}
+
+void RosmasterX3PlusInterface::publish_peripherals()
+{
+  if (!link_) {
+    return;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  const auto state = link_->latest();
+  if (state && now - state->received_at <= stale_after) {
+    sensor_msgs::msg::BatteryState battery;
+    battery.header.stamp = get_node()->now();
+    battery.header.frame_id = "base_link";
+    const bool known = (state->flags & message::battery_status_known) != 0;
+    const bool valid = known && (state->flags & message::battery_valid) != 0;
+    const bool overrange = (state->flags & message::battery_overrange) != 0;
+    // Legacy firmware has no validity bits. Unknown or saturated ADC readings
+    // cannot supply a pack voltage or state of charge.
+    battery.voltage = valid && !overrange ? state->battery_millivolts / 1000.0F : std::nanf("");
+    battery.temperature = battery.current = battery.charge = battery.capacity =
+      battery.design_capacity = battery.percentage = std::nanf("");
+    battery.present = valid;
+    battery.power_supply_technology = sensor_msgs::msg::BatteryState::POWER_SUPPLY_TECHNOLOGY_LIPO;
+    battery_publisher_->publish(battery);
+    if (known) {
+      std_msgs::msg::Bool clipped;
+      clipped.data = overrange;
+      battery_overrange_publisher_->publish(clipped);
+    }
+  }
+  const auto key = link_->latest_key();
+  if (key && now - key->received_at <= stale_after) {
+    std_msgs::msg::Bool pressed;
+    pressed.data = key->pressed;
+    key_publisher_->publish(pressed);
+    std_msgs::msg::UInt32 count;
+    count.data = key->press_count;
+    key_count_publisher_->publish(count);
+  }
 }
 
 void RosmasterX3PlusInterface::send_wheels()

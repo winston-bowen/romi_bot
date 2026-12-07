@@ -31,6 +31,11 @@ constexpr std::uint8_t display_text = 0x14;
 constexpr std::size_t display_lines = 4;
 constexpr std::size_t display_columns = 21;
 constexpr std::uint8_t state = 0x90;
+constexpr std::uint8_t buzzer = 0x15;
+constexpr std::uint8_t key_state = 0x91;
+constexpr std::uint8_t battery_valid = 0x08;
+constexpr std::uint8_t battery_overrange = 0x10;
+constexpr std::uint8_t battery_status_known = 0x20;
 
 constexpr std::uint8_t drive_active = 0x01;
 constexpr std::uint8_t arm_following = 0x02;
@@ -48,6 +53,13 @@ struct BoardState
   std::array<std::uint16_t, 6> servo_positions;
   std::uint16_t battery_millivolts;
   std::uint8_t flags;
+  std::chrono::steady_clock::time_point received_at;
+};
+
+struct KeyState
+{
+  std::uint32_t press_count;
+  bool pressed;
   std::chrono::steady_clock::time_point received_at;
 };
 
@@ -73,6 +85,7 @@ public:
 
   // The latest State, if one has come since open().
   std::optional<BoardState> latest() const;
+  std::optional<KeyState> latest_key() const;
 
   static std::uint16_t crc16(const std::uint8_t * data, std::size_t length);
   static std::vector<std::uint8_t> frame(
@@ -95,6 +108,7 @@ private:
   std::string text_;
   mutable std::mutex state_mutex_;
   std::optional<BoardState> state_;
+  std::optional<KeyState> key_state_;
 };
 
 }  // namespace rosmaster_x3_plus_firmware

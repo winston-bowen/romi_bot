@@ -42,7 +42,7 @@ from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import JointState
-from std_msgs.msg import String, UInt8MultiArray
+from std_msgs.msg import String, UInt8MultiArray, UInt16
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 import xml.etree.ElementTree as ElementTree
 
@@ -85,6 +85,7 @@ WINDOW_HELP = (
     "Space stops. The robot stops when you release the keys or leave this window."
 )
 LED_HELP = " L steps the LEDs through off, white, red, green and blue."
+BUZZER_HELP = " B sounds the buzzer for 200 ms."
 ARM_HELP = (
     " Arm: 1-5 pick a joint, I/K move it, O/P open and close the gripper, "
     "H stands the arm straight up, R folds it to rest."
@@ -142,6 +143,9 @@ class KeyboardTeleop(Node):
         self.use_window = self.declare_parameter("window", True).value
         self.arm = self.declare_parameter("arm", False).value
         self.arm_step = self.declare_parameter("arm_step", 0.1).value
+        self.buzzer = self.declare_parameter("buzzer", False).value
+        if self.buzzer:
+            self.buzzer_pub = self.create_publisher(UInt16, "/buzzer", 10)
         self.leds = self.declare_parameter("leds", False).value
         self.led_count = self.declare_parameter("led_count", 24).value
         self.led_brightness = self.declare_parameter("led_brightness", 80).value
@@ -284,6 +288,9 @@ class KeyboardTeleop(Node):
 
     def arm_key(self, key):
         """Act on an arm key. Returns False for any other key."""
+        if self.buzzer and key == "b":
+            self.buzzer_pub.publish(UInt16(data=200))
+            return True
         if self.led_key(key):
             return True
         if not self.arm or key not in ARM_KEYS:
@@ -426,7 +433,7 @@ def run_window(node):
             self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint)
             self.setFocusPolicy(Qt.StrongFocus)
             self.setMinimumWidth(380)
-            help_text = QLabel(WINDOW_HELP + (ARM_HELP if node.arm else "") + (LED_HELP if node.leds else ""))
+            help_text = QLabel(WINDOW_HELP + (ARM_HELP if node.arm else "") + (BUZZER_HELP if node.buzzer else "") + (LED_HELP if node.leds else ""))
             help_text.setWordWrap(True)
             self.status = QLabel()
             layout = QVBoxLayout(self)
@@ -514,7 +521,7 @@ def main():
             node.get_logger().warn(f"No window or terminal to read keys from ({no_terminal}); "
                                    "keyboard teleop disabled.")
             return
-        node.get_logger().info(TERMINAL_HELP + (ARM_HELP if node.arm else "") + (LED_HELP if node.leds else ""))
+        node.get_logger().info(TERMINAL_HELP + (ARM_HELP if node.arm else "") + (BUZZER_HELP if node.buzzer else "") + (LED_HELP if node.leds else ""))
         node.create_timer(1.0 / node.rate, node.update)
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):

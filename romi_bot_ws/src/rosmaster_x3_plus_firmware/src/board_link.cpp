@@ -74,6 +74,7 @@ bool BoardLink::open()
   {
     const std::lock_guard<std::mutex> guard{state_mutex_};
     state_.reset();
+    key_state_.reset();
   }
   buffer_.clear();
   text_.clear();
@@ -88,6 +89,7 @@ void BoardLink::close()
   if (reader_.joinable()) {
     reader_.join();
   }
+  const std::lock_guard<std::mutex> guard{write_mutex_};
   if (descriptor_ >= 0) {
     ::close(descriptor_);
     descriptor_ = -1;
@@ -121,10 +123,10 @@ std::vector<std::uint8_t> BoardLink::frame(
 
 bool BoardLink::send(std::uint8_t type, const std::vector<std::uint8_t> & payload)
 {
-  if (descriptor_ < 0 || payload.size() > maximum_payload) {
+  const std::lock_guard<std::mutex> guard{write_mutex_};
+  if (!running_ || payload.size() > maximum_payload) {
     return false;
   }
-  const std::lock_guard<std::mutex> guard{write_mutex_};
   const std::vector<std::uint8_t> bytes = frame(type, sequence_++, payload);
   std::size_t written = 0;
   while (written < bytes.size()) {
@@ -206,8 +208,19 @@ void BoardLink::parse()
   buffer_.erase(buffer_.begin(), buffer_.begin() + static_cast<std::ptrdiff_t>(index));
 }
 
+std::optional<KeyState> BoardLink::latest_key() const
+{
+  const std::lock_guard<std::mutex> guard{state_mutex_};
+  return key_state_;
+}
+
 void BoardLink::on_frame(std::uint8_t type, const std::uint8_t * payload, std::size_t length)
 {
+  if (type == message::key_state && length == 5 && payload[4] <= 1) {
+    const std::lock_guard<std::mutex> guard{state_mutex_};
+    key_state_ = KeyState{u32(payload), payload[4] != 0, std::chrono::steady_clock::now()};
+    return;
+  }
   if (type != message::state || length != state_bytes) {
     return;
   }

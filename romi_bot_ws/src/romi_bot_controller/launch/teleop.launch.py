@@ -42,6 +42,7 @@ def generate_launch_description():
             # the X3 Plus's arm, gripper and LEDs too
             "arm": PythonExpression(["'", LaunchConfiguration("robot"), "' == 'rosmaster_x3_plus'"]),
             "leds": PythonExpression(["'", LaunchConfiguration("robot"), "' == 'rosmaster_x3_plus'"]),
+            "buzzer": PythonExpression(["'", LaunchConfiguration("robot"), "' == 'rosmaster_x3_plus'"]),
             "oled": PythonExpression(["'", LaunchConfiguration("robot"), "' == 'rosmaster_x3_plus'"]),
         }],
         remappings=[("cmd_vel", "key_vel")],

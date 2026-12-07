@@ -4,6 +4,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import Command, LaunchConfiguration
+from launch.conditions import IfCondition
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -43,6 +44,14 @@ def generate_launch_description():
         DeclareLaunchArgument("arm_counts_per_second", default_value="120",
                               description="The fastest the board moves an arm servo, counts/s (about 12 a "
                                           "degree); the board caps it at 300"),
+        DeclareLaunchArgument("imu_orientation", default_value="true"),
+        Node(
+            package="imu_filter_madgwick", executable="imu_filter_madgwick_node",
+            name="imu_orientation_filter",
+            parameters=[{"use_mag": False, "publish_tf": False, "world_frame": "enu"}],
+            remappings=[("imu/data_raw", "/imu/out"), ("imu/data", "/imu/filtered")],
+            condition=IfCondition(LaunchConfiguration("imu_orientation")),
+        ),
         robot_state_publisher,
         controller_manager,
         # the board's IMU on /imu/out, where the EKF takes it (and Gazebo publishes it in simulation)

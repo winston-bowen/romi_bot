@@ -6,6 +6,10 @@
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_lifecycle/node_interfaces/lifecycle_node_interface.hpp>
 #include <std_msgs/msg/string.hpp>
+#include <std_msgs/msg/bool.hpp>
+#include <std_msgs/msg/u_int16.hpp>
+#include <std_msgs/msg/u_int32.hpp>
+#include <sensor_msgs/msg/battery_state.hpp>
 #include <std_msgs/msg/u_int8_multi_array.hpp>
 
 #include <array>
@@ -65,6 +69,7 @@ private:
     double previous_position;
   };
 
+  void publish_peripherals();
   void send_wheels();
   void send_arm();
   // /leds: red, green, blue for each LED of the chain, from the first.
@@ -88,6 +93,12 @@ private:
   std::chrono::steady_clock::time_point last_wheels_sent_;
   std::chrono::steady_clock::time_point last_arm_sent_;
   std::chrono::steady_clock::time_point last_stale_warning_;
+  rclcpp::Subscription<std_msgs::msg::UInt16>::SharedPtr buzzer_subscription_;
+  rclcpp::Publisher<sensor_msgs::msg::BatteryState>::SharedPtr battery_publisher_;
+  rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr battery_overrange_publisher_;
+  rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr key_publisher_;
+  rclcpp::Publisher<std_msgs::msg::UInt32>::SharedPtr key_count_publisher_;
+  rclcpp::TimerBase::SharedPtr peripheral_timer_;
   rclcpp::Subscription<std_msgs::msg::UInt8MultiArray>::SharedPtr leds_subscription_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr display_subscription_;
 };
