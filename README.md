@@ -42,19 +42,24 @@ The sections below start the same pieces one by one.
 
 ## Driving the simulated robot
 
-Three terminals in `romi_bot_ws`, each with `install/setup.bash` sourced:
+Two terminals in `romi_bot_ws`, each with `install/setup.bash` sourced:
 
     # 1. Gazebo's small_house with the robot; cameras:=false runs it faster
     ros2 launch romi_bot_description gazebo.launch.py cameras:=false
 
-    # 2. once the robot is in Gazebo: the wheel controller, the joystick, the mux and the EKF
+    # 2. once the robot is in Gazebo: the wheel controller, the EKF, then the joystick, the keyboard and the mux
     ros2 launch romi_bot_controller controller.launch.py
-    ros2 launch romi_bot_controller teleop.launch.py use_sim_time:=true
     # robot_localization's EKF: odom -> base_footprint from the wheels and the IMU
     ros2 launch romi_bot_localization local_localization.launch.py use_sim_time:=true
+    ros2 launch romi_bot_controller teleop.launch.py use_sim_time:=true
 
-    # 3. the keyboard (it reads the terminal it runs in)
-    ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true -r cmd_vel:=key_vel
+The keyboard (`romi_bot_controller/keyboard_teleop.py`, from ros_romi_bot) opens a
+small "Keyboard teleop" window where there is a display: click it, and hold the
+arrow keys or W/A/S/D; keys combine (Up+Left drives forward while turning left),
+Q/E/Z/C drive in an arc, +/- change the speed and Space stops. It also reads the
+terminal that runs `teleop.launch.py`, one key at a time. `use_keyboard:=false`
+leaves it out. `keyboard_teleop.yaml` sets its speeds (0.3 m/s and 1.5 rad/s to
+start).
 
 With a gamepad, hold button 4 (left bumper) and use the left stick to go
 forward and back and the right stick to turn. The joystick wins over the
@@ -253,9 +258,10 @@ guessed position. If the servos are unpowered when the hardware starts, the arm
 stays uncommanded until it is started again.
 
 On the Jetson, in a container from ros2_docker_env's Jetson image, with the
-board's and the lidar's serial ports:
+board's and the lidar's serial ports, the camera, and the GPU through NVIDIA's
+runtime (CUDA, cuDNN and TensorRT in the image):
 
-    docker run -d --name x3_ros --net=host --ipc=host \
+    docker run -d --name x3_ros --net=host --ipc=host --runtime nvidia --gpus all \
       --device /dev/ttyUSB0 --device /dev/ttyUSB1 -v /dev/serial:/dev/serial:ro \
       --device /dev/video0 --device /dev/video1 -v /dev/bus/usb:/dev/bus/usb \
       --device-cgroup-rule "c 189:* rmw" --device-cgroup-rule "c 81:* rmw" \
@@ -267,6 +273,13 @@ board's and the lidar's serial ports:
 
 The lidar is the A1 on its CP2102 adapter, through the same laser filter as in
 simulation (`/scan_unfiltered` to `/scan`).
+
+The real robot's launch runs on the Jetson, which has no display or terminal for
+the keyboard, so drive it from your own computer, on the robot's ROS domain:
+
+    ROS_DOMAIN_ID=2 ros2 run romi_bot_controller keyboard_teleop.py --ros-args \
+      --params-file install/romi_bot_controller/share/romi_bot_controller/config/keyboard_teleop.yaml \
+      -r cmd_vel:=key_vel
 
 The HP60C depth camera runs on Angstrong's `ascamera` ROS 2 driver,
 `romi_bot_ws/src/ascamera`, which builds with the rest of the workspace (no ROS

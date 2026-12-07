@@ -1,0 +1,16 @@
+keyboard_teleop:
+  ros__parameters:
+    linear_speed: 0.3           # m/s before +/- adjustment
+    angular_speed: 1.5          # rad/s before +/- adjustment
+    max_linear_speed: 0.7       # +/- limits, same as the joystick turbo maximum
+    max_angular_speed: 5.0
+    # With a display, also read keys from a small window.  Qt reports releases
+    # there, so keys combine (Up+Left drives forward while turning left).
+    window: true
+    # The terminal reports key presses but not releases.  A new press drives
+    # for initial_hold_timeout, which must exceed the keyboard auto-repeat
+    # delay (about 0.5 s).  While the key repeats, motion stops
+    # repeat_hold_timeout after the last repeat.
+    initial_hold_timeout: 0.6   # s
+    repeat_hold_timeout: 0.25   # s
+    publish_rate: 20.0          # Hz
