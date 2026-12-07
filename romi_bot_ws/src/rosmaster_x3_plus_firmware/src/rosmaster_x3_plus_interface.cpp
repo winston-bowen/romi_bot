@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <sstream>
 #include <thread>
 
 namespace rosmaster_x3_plus_firmware
@@ -55,6 +56,7 @@ RosmasterX3PlusInterface::RosmasterX3PlusInterface()
   link_{},
   serial_port_{},
   arm_counts_per_second_{120},
+  servo_offsets_{},
   joints_{},
   imu_{0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
   arm_enabled_{false},
@@ -97,6 +99,16 @@ double RosmasterX3PlusInterface::joint_to_servo(int servo, double joint)
   return 900.0 + servo_degrees * 2200.0 / 180.0;
 }
 
+double RosmasterX3PlusInterface::servo_to_robot_joint(int servo, double counts) const
+{
+  return servo_to_joint(servo, counts) - servo_offsets_[servo - 1];
+}
+
+double RosmasterX3PlusInterface::robot_joint_to_servo(int servo, double radians) const
+{
+  return joint_to_servo(servo, radians + servo_offsets_[servo - 1]);
+}
+
 CallbackReturn RosmasterX3PlusInterface::on_init(
   const hardware_interface::HardwareComponentInterfaceParams & params)
 {
@@ -109,6 +121,12 @@ CallbackReturn RosmasterX3PlusInterface::on_init(
   if (parameters.count("arm_counts_per_second")) {
     arm_counts_per_second_ =
       static_cast<std::uint16_t>(std::clamp(std::stoi(parameters.at("arm_counts_per_second")), 1, 300));
+  }
+  if (parameters.count("servo_offsets")) {
+    std::istringstream offsets{parameters.at("servo_offsets")};
+    for (double & offset : servo_offsets_) {
+      offsets >> offset;
+    }
   }
   joints_.resize(info_.joints.size());
   for (std::size_t index = 0; index < info_.joints.size(); ++index) {
@@ -124,8 +142,9 @@ CallbackReturn RosmasterX3PlusInterface::on_init(
   link_ = std::make_unique<BoardLink>(serial_port_, [this](const std::string & line) {
       RCLCPP_INFO(logger_, "board: %s", line.c_str());
     });
-  RCLCPP_INFO(logger_, "the board on %s, arm at most %u servo counts/s", serial_port_.c_str(),
-    arm_counts_per_second_);
+  RCLCPP_INFO(logger_, "the board on %s, arm at most %u servo counts/s, servo offsets %.3f %.3f %.3f %.3f %.3f %.3f rad",
+    serial_port_.c_str(), arm_counts_per_second_, servo_offsets_[0], servo_offsets_[1], servo_offsets_[2],
+    servo_offsets_[3], servo_offsets_[4], servo_offsets_[5]);
   return CallbackReturn::SUCCESS;
 }
 
@@ -240,7 +259,7 @@ hardware_interface::return_type RosmasterX3PlusInterface::read(
       joint.position = state->encoder_counts[joint.index] * 2.0 * pi / counts_per_revolution;
       joint.velocity = state->wheel_milliradians_per_second[joint.index] / 1000.0;
     } else if (joint.role == Role::servo) {
-      joint.position = servo_to_joint(joint.index, state->servo_positions[joint.index - 1]);
+      joint.position = servo_to_robot_joint(joint.index, state->servo_positions[joint.index - 1]);
     }
   }
   // The servos report no speed: it is worked out from how their positions
@@ -307,7 +326,7 @@ void RosmasterX3PlusInterface::send_arm()
   for (const auto & joint : joints_) {
     if (joint.role == Role::servo && std::isfinite(joint.command)) {
       targets[joint.index - 1] = static_cast<int>(
-        std::lround(std::clamp(joint_to_servo(joint.index, joint.command), 96.0, 4000.0)));
+        std::lround(std::clamp(robot_joint_to_servo(joint.index, joint.command), 96.0, 4000.0)));
     }
   }
   std::vector<std::uint8_t> payload;

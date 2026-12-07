@@ -44,6 +44,11 @@ public:
   static double servo_to_joint(int servo, double counts);
   static double joint_to_servo(int servo, double radians);
 
+  // The same, for a servo turned `offset` rad on its horn from where Yahboom's
+  // angles put it (the servo_offsets hardware parameter).
+  double servo_to_robot_joint(int servo, double counts) const;
+  double robot_joint_to_servo(int servo, double radians) const;
+
 private:
   enum class Role { wheel, servo, other };
   struct Joint
@@ -65,6 +70,7 @@ private:
   std::unique_ptr<BoardLink> link_;
   std::string serial_port_;
   std::uint16_t arm_counts_per_second_;
+  std::array<double, 6> servo_offsets_;
   std::vector<Joint> joints_;
   // The IMU: orientation x, y, z, w (none: the board has no fusion),
   // angular velocity x, y, z, linear acceleration x, y, z.
