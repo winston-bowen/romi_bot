@@ -61,6 +61,14 @@ terminal that runs `teleop.launch.py`, one key at a time. `use_keyboard:=false`
 leaves it out. `keyboard_teleop.yaml` sets its speeds (0.3 m/s and 1.5 rad/s to
 start).
 
+With `robot:=rosmaster_x3_plus` the keyboard also moves the X3 Plus's arm, through
+`arm_controller` and `gripper_controller`: 1-5 pick a joint, I/K move it 0.1 rad
+a press (`arm_step`), O/P open and close the gripper, H stands the arm straight
+up and R folds it to rest with the camera forward. Moves stay within the joint
+limits in the robot's model (a joint already past one, as in the real arm's
+folded pose, only moves back toward its range), and the real robot's board moves
+the arm slowly whatever is asked.
+
 With a gamepad, hold button 4 (left bumper) and use the left stick to go
 forward and back and the right stick to turn. The joystick wins over the
 keyboard, and both over navigation (`twist_mux`).
@@ -279,7 +287,7 @@ the keyboard, so drive it from your own computer, on the robot's ROS domain:
 
     ROS_DOMAIN_ID=2 ros2 run romi_bot_controller keyboard_teleop.py --ros-args \
       --params-file install/romi_bot_controller/share/romi_bot_controller/config/keyboard_teleop.yaml \
-      -r cmd_vel:=key_vel
+      -p arm:=true -r cmd_vel:=key_vel
 
 The HP60C depth camera runs on Angstrong's `ascamera` ROS 2 driver,
 `romi_bot_ws/src/ascamera`, which builds with the rest of the workspace (no ROS

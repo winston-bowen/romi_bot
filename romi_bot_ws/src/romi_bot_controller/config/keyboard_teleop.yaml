@@ -14,3 +14,6 @@ keyboard_teleop:
     initial_hold_timeout: 0.6   # s
     repeat_hold_timeout: 0.25   # s
     publish_rate: 20.0          # Hz
+    # with arm (the X3 Plus, set by teleop.launch.py): how far each I/K press moves a joint, rad (the gripper twice
+    # that)
+    arm_step: 0.1

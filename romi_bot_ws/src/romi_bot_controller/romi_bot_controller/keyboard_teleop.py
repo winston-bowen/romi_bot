@@ -7,6 +7,11 @@ The node reads keys from two places:
   each key's press and release, so keys combine like joystick axes: holding Up
   and Left drives forward while turning left.  The robot stops as soon as the
   keys are released or the window loses focus.
+* With ``arm`` set (the X3 Plus), keys also move its arm and gripper, through
+  arm_controller and gripper_controller: 1-5 pick an arm joint, I/K move it,
+  O/P open and close the gripper, H stands the arm straight up and R folds it
+  to rest. Each press moves a little further, within the joint's limits from
+  the robot's model; the board moves the arm slowly whatever is asked.
 * The terminal that runs ``ros2 launch``.  Launch gives its child processes a
   pipe instead of the terminal as stdin, so the node reads its controlling
   terminal (/dev/tty).  It switches that terminal to unbuffered, no-echo input
@@ -24,10 +29,18 @@ import sys
 import termios
 import time
 
+from builtin_interfaces.msg import Duration
+from control_msgs.action import GripperCommand
 from geometry_msgs.msg import TwistStamped
 import rclpy
+from rclpy.action import ActionClient
 from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
+from sensor_msgs.msg import JointState
+from std_msgs.msg import String
+from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
+import xml.etree.ElementTree as ElementTree
 
 # Key -> direction on the keyboard: (forward, left).
 DIRECTION_KEYS = {
@@ -41,6 +54,16 @@ DIRECTION_KEYS = {
 FASTER_KEYS = {"+", "="}
 SLOWER_KEYS = {"-", "_"}
 STOP_KEYS = {" ", "escape"}  # In the terminal, any key without a binding stops.
+
+# The arm (with the arm parameter): joints 1-5, and the gripper.
+ARM_JOINTS = ["arm_joint1", "arm_joint2", "arm_joint3", "arm_joint4", "arm_joint5"]
+GRIPPER_JOINT = "grip_joint"
+ARM_SELECT_KEYS = {str(number): number - 1 for number in range(1, 6)}
+ARM_STEP_KEYS = {"i": 1, "k": -1}
+GRIPPER_KEYS = {"o": -1, "p": 1}  # the gripper opens toward negative angles
+ARM_POSES = {"h": [0.0, 0.0, 0.0, 0.0, 0.0],      # straight up
+             "r": [0.0, 1.2, -1.0, -1.4, 0.0]}    # folded, camera forward
+ARM_KEYS = set(ARM_SELECT_KEYS) | set(ARM_STEP_KEYS) | set(GRIPPER_KEYS) | set(ARM_POSES)
 ARROWS = {"A": "up", "B": "down", "C": "right", "D": "left"}
 
 TERMINAL_HELP = (
@@ -51,6 +74,10 @@ WINDOW_HELP = (
     "Hold the arrow keys or W/A/S/D to drive. Keys combine: Up+Left drives forward "
     "while turning left. Q/E/Z/C also drive in an arc, +/- change the speed and "
     "Space stops. The robot stops when you release the keys or leave this window."
+)
+ARM_HELP = (
+    " Arm: 1-5 pick a joint, I/K move it, O/P open and close the gripper, "
+    "H stands the arm straight up, R folds it to rest."
 )
 
 
@@ -103,6 +130,8 @@ class KeyboardTeleop(Node):
         self.repeat_hold = self.declare_parameter("repeat_hold_timeout", 0.25).value
         self.rate = self.declare_parameter("publish_rate", 20.0).value
         self.use_window = self.declare_parameter("window", True).value
+        self.arm = self.declare_parameter("arm", False).value
+        self.arm_step = self.declare_parameter("arm_step", 0.1).value
 
         self.max_scale = min(max_linear / self.linear_speed, max_angular / self.angular_speed)
         self.scale = 1.0
@@ -115,6 +144,17 @@ class KeyboardTeleop(Node):
 
         # Jazzy's twist_mux and the wheel controllers take stamped velocities.
         self.pub = self.create_publisher(TwistStamped, "cmd_vel", 10)
+
+        self.joint = 0
+        self.positions = {}
+        self.arm_target = None
+        self.limits = {}
+        if self.arm:
+            self.create_subscription(JointState, "joint_states", self.joint_states, 10)
+            latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+            self.create_subscription(String, "robot_description", self.robot_description, latched)
+            self.arm_pub = self.create_publisher(JointTrajectory, "arm_controller/joint_trajectory", 10)
+            self.gripper = ActionClient(self, GripperCommand, "gripper_controller/gripper_cmd")
 
     def open_terminal(self):
         """Start reading keys from the terminal.  Returns the reason it cannot, or None."""
@@ -178,8 +218,65 @@ class KeyboardTeleop(Node):
                 self.deadline = now + self.initial_hold
         elif key in FASTER_KEYS or key in SLOWER_KEYS:
             self.change_speed(0.1 if key in FASTER_KEYS else -0.1)
+        elif self.arm_key(key):
+            pass
         else:
             self.key = None
+
+    def joint_states(self, message):
+        self.positions.update(zip(message.name, message.position))
+
+    def robot_description(self, message):
+        for joint in ElementTree.fromstring(message.data).iter("joint"):
+            limit = joint.find("limit")
+            if limit is not None and joint.get("name") in ARM_JOINTS + [GRIPPER_JOINT]:
+                self.limits[joint.get("name")] = (float(limit.get("lower", "-3.14")),
+                                                  float(limit.get("upper", "3.14")))
+
+    def bounded(self, name, current, target):
+        """target within the joint's limits; a joint already past one only moves back toward its range."""
+        lower, upper = self.limits.get(name, (-3.14, 3.14))
+        return max(min(target, max(upper, current)), min(lower, current))
+
+    def arm_key(self, key):
+        """Act on an arm key. Returns False for any other key."""
+        if not self.arm or key not in ARM_KEYS:
+            return False
+        if not all(name in self.positions for name in ARM_JOINTS + [GRIPPER_JOINT]):
+            self.get_logger().warn("Arm: no joint states yet")
+            return True
+        if self.arm_target is None:
+            self.arm_target = [self.positions[name] for name in ARM_JOINTS]
+        if key in ARM_SELECT_KEYS:
+            self.joint = ARM_SELECT_KEYS[key]
+            self.get_logger().info(f"Arm: {ARM_JOINTS[self.joint]} selected")
+        elif key in ARM_STEP_KEYS:
+            name = ARM_JOINTS[self.joint]
+            target = self.arm_target[self.joint] + ARM_STEP_KEYS[key] * self.arm_step
+            self.arm_target[self.joint] = self.bounded(name, self.positions[name], target)
+            self.send_arm()
+        elif key in ARM_POSES:
+            self.arm_target = list(ARM_POSES[key])
+            self.send_arm()
+        else:
+            current = self.positions[GRIPPER_JOINT]
+            goal = GripperCommand.Goal()
+            goal.command.position = self.bounded(GRIPPER_JOINT, current,
+                                                 current + GRIPPER_KEYS[key] * 2 * self.arm_step)
+            if self.gripper.server_is_ready():
+                self.gripper.send_goal_async(goal)
+            else:
+                self.get_logger().warn("Arm: no gripper controller")
+        return True
+
+    def send_arm(self):
+        point = JointTrajectoryPoint()
+        point.positions = list(self.arm_target)
+        point.time_from_start = Duration(sec=1)
+        trajectory = JointTrajectory()
+        trajectory.joint_names = ARM_JOINTS
+        trajectory.points = [point]
+        self.arm_pub.publish(trajectory)
 
     def change_speed(self, step):
         scale = min(max(round(self.scale + step, 2), 0.1), self.max_scale)
@@ -268,7 +365,9 @@ def run_window(node):
 
     def key_name(event):
         key = event.key()
-        return chr(key).lower() if Qt.Key_A <= key <= Qt.Key_Z else names.get(key)
+        if Qt.Key_A <= key <= Qt.Key_Z or Qt.Key_0 <= key <= Qt.Key_9:
+            return chr(key).lower()
+        return names.get(key)
 
     class TeleopWindow(QWidget):
 
@@ -279,7 +378,7 @@ def run_window(node):
             self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint)
             self.setFocusPolicy(Qt.StrongFocus)
             self.setMinimumWidth(380)
-            help_text = QLabel(WINDOW_HELP)
+            help_text = QLabel(WINDOW_HELP + (ARM_HELP if node.arm else ""))
             help_text.setWordWrap(True)
             self.status = QLabel()
             layout = QVBoxLayout(self)
@@ -292,6 +391,8 @@ def run_window(node):
                 node.change_speed(0.1 if key in FASTER_KEYS else -0.1)
             elif key in STOP_KEYS:
                 self.held.clear()
+            elif node.arm_key(key):
+                pass
             elif key in DIRECTION_KEYS and not event.isAutoRepeat():
                 self.held.add(key)
 
@@ -365,7 +466,7 @@ def main():
             node.get_logger().warn(f"No window or terminal to read keys from ({no_terminal}); "
                                    "keyboard teleop disabled.")
             return
-        node.get_logger().info(TERMINAL_HELP)
+        node.get_logger().info(TERMINAL_HELP + (ARM_HELP if node.arm else ""))
         node.create_timer(1.0 / node.rate, node.update)
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
