@@ -265,6 +265,10 @@ only commanded once every servo has answered, so it never starts from a
 guessed position. If the servos are unpowered when the hardware starts, the arm
 stays uncommanded until it is started again.
 
+Setting up a Jetson for the X3 Plus from scratch (JetPack, Docker and NVIDIA's
+runtime, device rules, VNC, the image, the container, the board's first
+firmware, the voice module): [docs/jetson_setup.md](docs/jetson_setup.md).
+
 The board and the voice module (below) are both CH340 USB serial adapters
 without serial numbers, so `/dev/serial/by-id` names only one of them; the
 Jetson tells them apart by product ID, with this rule (`/dev/x3_board`,
@@ -301,10 +305,13 @@ over range until it is down to 3.3 V a cell: a 4S pack counts as low as soon
 as the board can read it at all, a 3S pack below 3.5 V a cell (10.5 V). Below
 2.5 V a cell there is no pack (switched off, the board on USB power): no
 alarm. ROS gets `/battery_state`, `/battery/overrange` and `/battery/low`
-(latched).
+(latched). To hear it without a flat pack, the board's CLI: `buzzer 500` (a
+tone), `battery test 20` (twenty seconds of the alarm and of `/battery/low`,
+so the voice alert too; `battery test off` ends it).
 
 **Voice alerts.** `voice_alerts.py` speaks on Yahboom's voice module
-(ASR-TTS, on the Jetson's USB; `voice:=false` leaves it out): "battery low"
+(ASR-TTS, on the Jetson's USB, its slide switch on the STC serial side;
+`voice:=false` leaves it out): "battery low"
 when `/battery/low` turns on and every minute while it stays on, and any
 phrase ID published on `/voice/phrase`. The module speaks only phrases built
 into its firmware (`AA 55 FF <ID> FB` at 115200 baud). Its factory phrases
@@ -313,7 +320,9 @@ phrase to add to its firmware, as ID 0x8B by default (`battery_low_phrase:=`):
 Yahboom's [Voice_Module_ASR-TTS](https://github.com/YahboomTechnology/Voice_Module_ASR-TTS)
 "3. Customized protocol entry creation" (a broadcast word, passive, sent as
 `AA 55 FF 8B FB`), made on ChipIntelli's platform and flashed with Yahboom's
-burning tool.
+burning tool. To check the module without ROS:
+`voice_alerts.py --say 0x67` ("I am ready", a factory phrase) and
+`voice_alerts.py --listen 30` (prints what it sends: say "Hi Yahboom").
 
 The lidar is the A1 on its CP2102 adapter, through the same laser filter as in
 simulation (`/scan_unfiltered` to `/scan`).

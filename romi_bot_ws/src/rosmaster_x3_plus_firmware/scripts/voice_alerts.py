@@ -11,9 +11,18 @@ Subscribes:
       turns on, and every repeat_seconds while it stays on.
   /voice/phrase (std_msgs/UInt8): speaks that phrase ID, for anything else that wants to speak.
 Parameters: port, battery_low_phrase (default 0x8B, the first ID after the factory list), repeat_seconds.
+
+Without ROS, to check the module (the robot's launch stopped, or another port):
+  voice_alerts.py --port /dev/x3_voice --say 0x67       speaks a phrase ("I am ready" in the factory list)
+  voice_alerts.py --port /dev/x3_voice --listen 30      prints what the module sends (say "Hi Yahboom": it
+                                                        answers AA 55 03 00 FB if its serial link works)
 """
+import argparse
 import os
+import select
+import sys
 import termios
+import time
 
 import rclpy
 from rclpy.node import Node
@@ -34,6 +43,15 @@ class VoiceModule:
 
     def speak(self, phrase):
         os.write(self.fd, bytes([0xAA, 0x55, 0xFF, phrase & 0xFF, 0xFB]))
+
+    def listen(self, seconds):
+        """What the module sends in `seconds`, as hex lines."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            ready, _, _ = select.select([self.fd], [], [], 0.2)
+            if ready:
+                data = os.read(self.fd, 256)
+                print(time.strftime("%H:%M:%S"), data.hex(" ").upper(), flush=True)
 
     def close(self):
         os.close(self.fd)
@@ -81,7 +99,26 @@ class VoiceAlerts(Node):
             self.say(self.battery_low_phrase)
 
 
+def check(arguments):
+    module = VoiceModule(arguments.port)
+    if arguments.say is not None:
+        module.speak(int(arguments.say, 0))
+        print(f"sent AA 55 FF {int(arguments.say, 0):02X} FB to {arguments.port}")
+    if arguments.listen:
+        print(f"listening on {arguments.port} for {arguments.listen} s")
+        module.listen(arguments.listen)
+    module.close()
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--port", default="/dev/x3_voice")
+    parser.add_argument("--say", help="a phrase ID to speak, e.g. 0x67")
+    parser.add_argument("--listen", type=float, default=0.0, help="seconds to print what the module sends")
+    arguments, _ = parser.parse_known_args()
+    if arguments.say is not None or arguments.listen:
+        check(arguments)
+        return
     rclpy.init()
     node = VoiceAlerts()
     try:
