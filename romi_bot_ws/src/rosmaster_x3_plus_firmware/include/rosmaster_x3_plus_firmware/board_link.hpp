@@ -32,10 +32,13 @@ constexpr std::size_t display_lines = 4;
 constexpr std::size_t display_columns = 21;
 constexpr std::uint8_t state = 0x90;
 constexpr std::uint8_t buzzer = 0x15;
+// The battery pack's cells, 3 or 4, for the board's low-battery alarm (it assumes 4).
+constexpr std::uint8_t battery_config = 0x16;
 constexpr std::uint8_t key_state = 0x91;
 constexpr std::uint8_t battery_valid = 0x08;
 constexpr std::uint8_t battery_overrange = 0x10;
 constexpr std::uint8_t battery_status_known = 0x20;
+constexpr std::uint8_t battery_low = 0x40;  // the board's alarm is beeping
 
 constexpr std::uint8_t drive_active = 0x01;
 constexpr std::uint8_t arm_following = 0x02;

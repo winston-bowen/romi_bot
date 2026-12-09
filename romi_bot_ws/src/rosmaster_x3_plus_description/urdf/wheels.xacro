@@ -56,10 +56,11 @@
     <xacro:mecanum_wheel name="rear_right" x="-0.1146" y="-0.1025" z="-0.039" roller="1 -1 0"/>
 
     <!-- the real robot's board, reached over its USB serial port (rosmaster_x3_plus_firmware) -->
-    <xacro:arg name="serial_port" default="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0"/>
+    <xacro:arg name="serial_port" default="/dev/x3_board"/>
     <!-- the fastest the board moves an arm servo toward its target, servo counts/s (about 12 a degree): slow, so
          the arm never swings hard enough to tip the robot; the board caps it at 300 -->
     <xacro:arg name="arm_counts_per_second" default="120"/>
+    <xacro:arg name="battery_cells" default="4"/>
         <ros2_control name="RobotSystem" type="system">
             <hardware>
                 <xacro:if value="$(arg is_sim)">
@@ -69,6 +70,8 @@
                     <plugin>rosmaster_x3_plus_firmware/RosmasterX3PlusInterface</plugin>
                     <param name="serial_port">$(arg serial_port)</param>
                     <param name="arm_counts_per_second">$(arg arm_counts_per_second)</param>
+                    <!-- the LiPo pack's cells, 3 or 4, for the board's low-battery alarm -->
+                    <param name="battery_cells">$(arg battery_cells)</param>
                     <!-- how far each servo (1..6) is turned on its horn from where Yahboom's angles put it, rad: on
                          this robot the base servo (joint 1) faces forward at the end of its range, 90 degrees from
                          Yahboom's straight ahead (seen 2026-12-07: joint 1 at 0 faced left) -->

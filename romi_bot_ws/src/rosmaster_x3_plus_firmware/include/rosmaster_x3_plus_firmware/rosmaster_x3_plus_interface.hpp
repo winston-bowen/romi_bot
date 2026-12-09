@@ -82,6 +82,10 @@ private:
   std::string serial_port_;
   std::uint16_t arm_counts_per_second_;
   std::array<double, 6> servo_offsets_;
+  // The battery pack's cells, for the board's alarm: sent at activation and
+  // again now and then, in case the board restarted.
+  std::uint8_t battery_cells_;
+  std::chrono::steady_clock::time_point last_battery_config_sent_;
   std::vector<Joint> joints_;
   // The IMU: orientation x, y, z, w (none: the board has no fusion),
   // angular velocity x, y, z, linear acceleration x, y, z.
@@ -96,6 +100,7 @@ private:
   rclcpp::Subscription<std_msgs::msg::UInt16>::SharedPtr buzzer_subscription_;
   rclcpp::Publisher<sensor_msgs::msg::BatteryState>::SharedPtr battery_publisher_;
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr battery_overrange_publisher_;
+  rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr battery_low_publisher_;
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr key_publisher_;
   rclcpp::Publisher<std_msgs::msg::UInt32>::SharedPtr key_count_publisher_;
   rclcpp::TimerBase::SharedPtr peripheral_timer_;

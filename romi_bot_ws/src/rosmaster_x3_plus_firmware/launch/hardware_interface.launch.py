@@ -20,6 +20,7 @@ def generate_launch_description():
             " cameras:=false",
             " serial_port:=", LaunchConfiguration("serial_port"),
             " arm_counts_per_second:=", LaunchConfiguration("arm_counts_per_second"),
+            " battery_cells:=", LaunchConfiguration("battery_cells"),
         ]),
         value_type=str,
     )
@@ -39,11 +40,28 @@ def generate_launch_description():
         output="screen",
     )
     return LaunchDescription([
-        DeclareLaunchArgument("serial_port", default_value="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
+        DeclareLaunchArgument("serial_port", default_value="/dev/x3_board",
                               description="The driver board's USB serial port"),
         DeclareLaunchArgument("arm_counts_per_second", default_value="120",
                               description="The fastest the board moves an arm servo, counts/s (about 12 a "
                                           "degree); the board caps it at 300"),
+        DeclareLaunchArgument("battery_cells", default_value="4", choices=["3", "4"],
+                              description="The LiPo pack's cells, for the board's low-battery alarm"),
+        DeclareLaunchArgument("voice", default_value="true", choices=["true", "false"],
+                              description="Spoken alerts (battery low) on Yahboom's voice module"),
+        DeclareLaunchArgument("voice_port", default_value="/dev/x3_voice",
+                              description="The voice module's USB serial port"),
+        DeclareLaunchArgument("battery_low_phrase", default_value="139",
+                              description="The voice module's phrase ID for battery low (139 = 0x8B: a phrase "
+                                          "added to its firmware; the factory firmware has none)"),
+        Node(
+            package="rosmaster_x3_plus_firmware", executable="voice_alerts.py", name="voice_alerts",
+            parameters=[{"port": LaunchConfiguration("voice_port"),
+                         "battery_low_phrase": ParameterValue(LaunchConfiguration("battery_low_phrase"),
+                                                              value_type=int)}],
+            condition=IfCondition(LaunchConfiguration("voice")),
+            output="screen",
+        ),
         DeclareLaunchArgument("imu_orientation", default_value="true"),
         Node(
             package="imu_filter_madgwick", executable="imu_filter_madgwick_node",

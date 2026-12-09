@@ -117,7 +117,8 @@ def generate_launch_description():
                        LaunchConfigurationEquals("robot", "romi_bot")),
         package_launch("rosmaster_x3_plus_firmware", "hardware_interface.launch.py",
                        {"serial_port": LaunchConfiguration("serial_port"),
-                        "arm_counts_per_second": LaunchConfiguration("arm_counts_per_second")},
+                        "arm_counts_per_second": LaunchConfiguration("arm_counts_per_second"),
+                        "battery_cells": LaunchConfiguration("battery_cells")},
                        LaunchConfigurationEquals("robot", "rosmaster_x3_plus")),
     ]
 
@@ -135,11 +136,13 @@ def generate_launch_description():
         DeclareLaunchArgument("robot", default_value="romi_bot", choices=["romi_bot", "rosmaster_x3_plus"],
                               description="romi_bot: the Romi's BeagleBone Blue; rosmaster_x3_plus: the X3 Plus's "
                                           "driver board"),
-        DeclareLaunchArgument("serial_port", default_value="/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0",
+        DeclareLaunchArgument("serial_port", default_value="/dev/x3_board",
                               description="The X3 Plus's driver board's USB serial port"),
         DeclareLaunchArgument("arm_counts_per_second", default_value="120",
                               description="The fastest the X3 Plus's board moves an arm servo, counts/s (about 12 "
                                           "a degree); the board caps it at 300"),
+        DeclareLaunchArgument("battery_cells", default_value="4", choices=["3", "4"],
+                              description="The X3 Plus's LiPo pack's cells, for the board's low-battery alarm"),
         DeclareLaunchArgument("visual_slam", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("stereo_odometry", default_value="off", choices=["off", "observe", "fuse"]),
         DeclareLaunchArgument("use_slam", default_value="false",

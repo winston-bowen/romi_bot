@@ -265,13 +265,25 @@ only commanded once every servo has answered, so it never starts from a
 guessed position. If the servos are unpowered when the hardware starts, the arm
 stays uncommanded until it is started again.
 
+The board and the voice module (below) are both CH340 USB serial adapters
+without serial numbers, so `/dev/serial/by-id` names only one of them; the
+Jetson tells them apart by product ID, with this rule (`/dev/x3_board`,
+`/dev/x3_voice`, the launch files' defaults):
+
+    sudo tee /etc/udev/rules.d/99-x3-serial.rules <<'EOF'
+    SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", SYMLINK+="x3_board"
+    SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7522", SYMLINK+="x3_voice"
+    EOF
+    sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=tty
+
 On the Jetson, in a container from ros2_docker_env's Jetson image, with the
-board's and the lidar's serial ports, the camera, and the GPU through NVIDIA's
-runtime (CUDA, cuDNN and TensorRT in the image):
+serial ports (every USB serial port, major 188, under the Jetson's `/dev`, so
+the names above and replugged adapters reach it), the camera, and the GPU
+through NVIDIA's runtime (CUDA, cuDNN and TensorRT in the image):
 
     docker run -d --name x3_ros --net=host --ipc=host --runtime nvidia --gpus all \
-      --device /dev/ttyUSB0 --device /dev/ttyUSB1 -v /dev/serial:/dev/serial:ro \
-      --device /dev/video0 --device /dev/video1 -v /dev/bus/usb:/dev/bus/usb \
+      -v /dev:/dev --device-cgroup-rule "c 188:* rmw" \
+      --device /dev/video0 --device /dev/video1 \
       --device-cgroup-rule "c 189:* rmw" --device-cgroup-rule "c 81:* rmw" \
       -v /run/udev:/run/udev:ro --group-add dialout --group-add video \
       -v /tmp/.X11-unix:/tmp/.X11-unix -v $HOME/.Xauthority:/home/ros/.Xauthority:ro -e DISPLAY=:1 \
@@ -280,6 +292,29 @@ runtime (CUDA, cuDNN and TensorRT in the image):
 
     ros2 launch romi_bot_bringup real_robot.launch.py robot:=rosmaster_x3_plus network_interface:=wlP1p1s0
 
+**Battery.** The board watches the LiPo pack and beeps its buzzer twice every
+ten seconds while it is low (low for five readings in a row, so a dip under
+load does not count; it runs with or without ROS). It assumes a 4S pack;
+`battery_cells:=3` says otherwise (the board's CLI: `battery 3s`). The board's
+divider reads only up to 13.3 V (Yahboom made it for 3S), so a 4S pack reads
+over range until it is down to 3.3 V a cell: a 4S pack counts as low as soon
+as the board can read it at all, a 3S pack below 3.5 V a cell (10.5 V). Below
+2.5 V a cell there is no pack (switched off, the board on USB power): no
+alarm. ROS gets `/battery_state`, `/battery/overrange` and `/battery/low`
+(latched).
+
+**Voice alerts.** `voice_alerts.py` speaks on Yahboom's voice module
+(ASR-TTS, on the Jetson's USB; `voice:=false` leaves it out): "battery low"
+when `/battery/low` turns on and every minute while it stays on, and any
+phrase ID published on `/voice/phrase`. The module speaks only phrases built
+into its firmware (`AA 55 FF <ID> FB` at 115200 baud). Its factory phrases
+(IDs 0x5F-0x8A) are about colours and sorting rubbish, so "battery low" is a
+phrase to add to its firmware, as ID 0x8B by default (`battery_low_phrase:=`):
+Yahboom's [Voice_Module_ASR-TTS](https://github.com/YahboomTechnology/Voice_Module_ASR-TTS)
+"3. Customized protocol entry creation" (a broadcast word, passive, sent as
+`AA 55 FF 8B FB`), made on ChipIntelli's platform and flashed with Yahboom's
+burning tool.
+
 The lidar is the A1 on its CP2102 adapter, through the same laser filter as in
 simulation (`/scan_unfiltered` to `/scan`).
 
@@ -287,9 +322,11 @@ The board's firmware (embedded_robotics) runs behind the BSP's bootloader, so
 the Jetson updates it over the same USB serial port, no debug probe: stop the
 robot's launch (only one program may use the port), then in the container
 
-    python3 flash_over_serial.py /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 embedded_robotics.bin
+    python3 flash_over_serial.py /dev/x3_board embedded_robotics.bin
+    python3 flash_over_serial.py /dev/x3_board --bootloader bsp_bootloader_a.bin bsp_bootloader_b.bin
 
-with `flash_over_serial.py` from the BSP's `bootloader/tools` (about 30 s).
+with `flash_over_serial.py` from the BSP's `bootloader/tools` (about 30 s for
+the firmware, 10 s for the bootloader).
 
 The board also takes the X3 Plus's LEDs and OLED, through the same hardware
 interface:

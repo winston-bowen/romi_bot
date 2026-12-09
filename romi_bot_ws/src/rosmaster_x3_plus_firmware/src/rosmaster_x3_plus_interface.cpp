@@ -57,6 +57,8 @@ RosmasterX3PlusInterface::RosmasterX3PlusInterface()
   serial_port_{},
   arm_counts_per_second_{120},
   servo_offsets_{},
+  battery_cells_{4},
+  last_battery_config_sent_{},
   joints_{},
   imu_{0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
   arm_enabled_{false},
@@ -119,10 +121,18 @@ CallbackReturn RosmasterX3PlusInterface::on_init(
   }
   const auto & parameters = info_.hardware_parameters;
   serial_port_ = parameters.count("serial_port") ? parameters.at("serial_port")
-                                                 : "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0";
+                                                 : "/dev/x3_board";
   if (parameters.count("arm_counts_per_second")) {
     arm_counts_per_second_ =
       static_cast<std::uint16_t>(std::clamp(std::stoi(parameters.at("arm_counts_per_second")), 1, 300));
+  }
+  if (parameters.count("battery_cells")) {
+    const int cells = std::stoi(parameters.at("battery_cells"));
+    if (cells != 3 && cells != 4) {
+      RCLCPP_ERROR(logger_, "battery_cells must be 3 or 4, not %d", cells);
+      return CallbackReturn::ERROR;
+    }
+    battery_cells_ = static_cast<std::uint8_t>(cells);
   }
   if (parameters.count("servo_offsets")) {
     std::istringstream offsets{parameters.at("servo_offsets")};
@@ -157,6 +167,9 @@ CallbackReturn RosmasterX3PlusInterface::on_init(
       });
     battery_publisher_ = node->create_publisher<sensor_msgs::msg::BatteryState>("/battery_state", 10);
     battery_overrange_publisher_ = node->create_publisher<std_msgs::msg::Bool>("/battery/overrange", 10);
+    // Latched: whoever subscribes later (the voice alerts) hears the current state.
+    battery_low_publisher_ = node->create_publisher<std_msgs::msg::Bool>(
+      "/battery/low", rclcpp::QoS{1}.transient_local());
     key_publisher_ = node->create_publisher<std_msgs::msg::Bool>("/key1/pressed", 10);
     key_count_publisher_ = node->create_publisher<std_msgs::msg::UInt32>("/key1/press_count", 10);
     peripheral_timer_ = node->create_wall_timer(std::chrono::milliseconds{100},
@@ -241,7 +254,10 @@ CallbackReturn RosmasterX3PlusInterface::on_activate(const rclcpp_lifecycle::Sta
       "the arm's servos did not all answer (is the battery switched on?): the arm is not commanded "
       "until this hardware is activated again");
   }
-  RCLCPP_INFO(logger_, "board battery %.2f V", state->battery_millivolts / 1000.0);
+  RCLCPP_INFO(logger_, "board battery %.2f V; a %us pack for its low-battery alarm",
+    state->battery_millivolts / 1000.0, static_cast<unsigned>(battery_cells_));
+  link_->send(message::battery_config, {battery_cells_});
+  last_battery_config_sent_ = std::chrono::steady_clock::now();
   // Start from where everything is: the controllers take their first
   // positions from the states.
   (void)read(rclcpp::Time{}, rclcpp::Duration{0, 0});
@@ -333,6 +349,12 @@ void RosmasterX3PlusInterface::publish_peripherals()
     return;
   }
   const auto now = std::chrono::steady_clock::now();
+  if (last_battery_config_sent_ != std::chrono::steady_clock::time_point{} &&
+    now - last_battery_config_sent_ >= std::chrono::seconds{5})
+  {
+    link_->send(message::battery_config, {battery_cells_});
+    last_battery_config_sent_ = now;
+  }
   const auto state = link_->latest();
   if (state && now - state->received_at <= stale_after) {
     sensor_msgs::msg::BatteryState battery;
@@ -353,6 +375,9 @@ void RosmasterX3PlusInterface::publish_peripherals()
       std_msgs::msg::Bool clipped;
       clipped.data = overrange;
       battery_overrange_publisher_->publish(clipped);
+      std_msgs::msg::Bool low;
+      low.data = (state->flags & message::battery_low) != 0;
+      battery_low_publisher_->publish(low);
     }
   }
   const auto key = link_->latest_key();
