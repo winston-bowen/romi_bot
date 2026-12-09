@@ -16,13 +16,18 @@ with the robot's launch stopped or the voice node not running.
 
     python3 voice_phrase_map.py                          IDs 0x51-0x8A, into ~/voice_phrases.json
     python3 voice_phrase_map.py --recheck                only the IDs recorded as silent, again
+    python3 voice_phrase_map.py --say 0x58               speaks one phrase and exits ("I am ready" here)
+    python3 voice_phrase_map.py --listen 30              prints what the module sends for 30 s (say "Hi Yahboom":
+                                                         AA 55 03 00 FB when its serial link works)
     python3 voice_phrase_map.py --first 0x01 --last 0x50 --file phrases.json --port /dev/x3_voice
 """
 import argparse
 import glob
 import json
 import os
+import select
 import termios
+import time
 
 SILENT = ""
 
@@ -51,6 +56,14 @@ class VoiceModule:
 
     def speak(self, phrase):
         os.write(self.fd, bytes([0xAA, 0x55, 0xFF, phrase, 0xFB]))
+
+    def listen(self, seconds):
+        """Prints what the module sends for `seconds`, as hex."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            ready, _, _ = select.select([self.fd], [], [], 0.2)
+            if ready:
+                print(time.strftime("%H:%M:%S"), os.read(self.fd, 256).hex(" ").upper(), flush=True)
 
 
 def load(path):
@@ -107,12 +120,22 @@ def main():
                         help="where the answers go (default ~/voice_phrases.json)")
     parser.add_argument("--recheck", action="store_true",
                         help="go through only the IDs recorded as silent (a phrase dropped once may play now)")
+    parser.add_argument("--say", help="speak one phrase ID and exit, e.g. 0x58")
+    parser.add_argument("--listen", type=float, default=0.0, help="print what the module sends for this many s")
     arguments = parser.parse_args()
     first, last = int(arguments.first, 0), int(arguments.last, 0)
     port = arguments.port or find_port()
     if not port:
         parser.error("no voice module found (USB 1a86:7522): give --port")
     module = VoiceModule(port)
+    if arguments.say is not None or arguments.listen:
+        if arguments.say is not None:
+            module.speak(int(arguments.say, 0))
+            print(f"sent AA 55 FF {int(arguments.say, 0):02X} FB to {port}")
+        if arguments.listen:
+            print(f"listening on {port} for {arguments.listen:g} s")
+            module.listen(arguments.listen)
+        return
     phrases = load(arguments.file)
     if arguments.recheck:
         recheck(module, phrases, arguments.file, [key for key in sorted(phrases) if first <= key <= last

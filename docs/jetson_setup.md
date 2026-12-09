@@ -177,8 +177,13 @@ speaks).
 Its switch on the STC serial side (step 1). Check it without ROS, in the
 container:
 
-    ros2 run rosmaster_x3_plus_firmware voice_alerts.py --say 0x67      # "I am ready"
-    ros2 run rosmaster_x3_plus_firmware voice_alerts.py --listen 30     # say "Hi Yahboom": AA 55 03 00 FB
+    ros2 run rosmaster_x3_plus_firmware voice_phrase_map.py --say 0x58      # "I am ready" on the first robot's module
+    ros2 run rosmaster_x3_plus_firmware voice_phrase_map.py --listen 30     # say "Hi Yahboom": AA 55 03 00 FB
+
+or on the Jetson itself, without the container (standard library only):
+`python3 voice_phrase_map.py --say 0x58`. Its phrases differ between
+firmwares: map them with `voice_phrase_map.py` (it plays each ID and saves
+what you hear).
 
 "Battery low" is not one of its factory phrases: add it to its firmware as
 phrase 0x8B (the README's "Voice alerts").

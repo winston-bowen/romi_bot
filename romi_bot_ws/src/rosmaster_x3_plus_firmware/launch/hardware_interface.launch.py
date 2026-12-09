@@ -55,7 +55,7 @@ def generate_launch_description():
                               description="The voice module's phrase ID for battery low (139 = 0x8B: a phrase "
                                           "added to its firmware; the factory firmware has none)"),
         Node(
-            package="rosmaster_x3_plus_firmware", executable="voice_alerts.py", name="voice_alerts",
+            package="rosmaster_x3_plus_firmware", executable="voice_alerts", name="voice_alerts",
             parameters=[{"port": LaunchConfiguration("voice_port"),
                          "battery_low_phrase": ParameterValue(LaunchConfiguration("battery_low_phrase"),
                                                               value_type=int)}],

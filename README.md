@@ -309,7 +309,7 @@ alarm. ROS gets `/battery_state`, `/battery/overrange` and `/battery/low`
 tone), `battery test 20` (twenty seconds of the alarm and of `/battery/low`,
 so the voice alert too; `battery test off` ends it).
 
-**Voice alerts.** `voice_alerts.py` speaks on Yahboom's voice module
+**Voice alerts.** The `voice_alerts` node (C++) speaks on Yahboom's voice module
 (ASR-TTS, on the Jetson's USB, its slide switch on the STC serial side;
 `voice:=false` leaves it out): "battery low"
 when `/battery/low` turns on and every minute while it stays on, and any
@@ -321,8 +321,8 @@ Yahboom's [Voice_Module_ASR-TTS](https://github.com/YahboomTechnology/Voice_Modu
 "3. Customized protocol entry creation" (a broadcast word, passive, sent as
 `AA 55 FF 8B FB`), made on ChipIntelli's platform and flashed with Yahboom's
 burning tool. To check the module without ROS:
-`voice_alerts.py --say 0x67` ("I am ready", a factory phrase) and
-`voice_alerts.py --listen 30` (prints what it sends: say "Hi Yahboom").
+`voice_phrase_map.py --say 0x58` ("I am ready" on this robot's module) and
+`voice_phrase_map.py --listen 30` (prints what it sends: say "Hi Yahboom").
 This robot's module turned out to speak Yahboom's published list 0x0E lower
 ("I am ready" is 0x58, not 0x67), and not reliably: some phrases play only
 sometimes, after a repeat, or seemingly the one before. What it says, mapped by
