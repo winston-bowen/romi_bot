@@ -49,7 +49,7 @@ def nodes(context):
     processes = [move_group, rviz]
     vision = not use_sim_time or LaunchConfiguration("camera_pickup").perform(context) == "true"
     if vision:
-        processes.append(Node(package="rosmaster_x3_plus_moveit_config", executable="parcel_detector.py",
+        processes.append(Node(package="rosmaster_x3_plus_moveit_config", executable="parcel_detector",
                               parameters=[LaunchConfiguration("perception_config"), {"use_sim_time": use_sim_time}], output="screen"))
     processes.append(Node(
         package="rosmaster_x3_plus_moveit_config", executable="parcel_manipulator.py",

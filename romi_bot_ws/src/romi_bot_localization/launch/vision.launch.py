@@ -31,18 +31,17 @@ def vision(context):
         images = [("left/image_rect", "/camera1/image_rect"), ("right/image_rect", "/camera2/image_rect"),
                   ("left/camera_info", "/camera1/camera_info"), ("right/camera_info", "/camera2/camera_info")]
     else:
-        for stream in ("color", "depth"):
-            nodes.append(Node(package="image_proc", executable="rectify_node", namespace="camera/" + stream,
-                              parameters=[clock], remappings=[("image", "image_raw")]))
+        # no rectify_node: the depth camera's camera_info has no distortion, and image_proc's rectify subscribes best
+        # effort, which loses nearly every frame of the (reliably published) megabyte-sized images
         # the depth camera's pixels are fewer per degree than the color camera's: filled, registering them leaves no
         # holes between them for the cloud to lose
         nodes.append(Node(package="depth_image_proc", executable="register_node",
                           parameters=[clock, {"fill_upsampling_holes": True}],
-                          remappings=[("depth/image_rect", "/camera/depth0/image_rect"),
+                          remappings=[("depth/image_rect", "/camera/depth0/image_raw"),
                                       ("depth/camera_info", "/camera/depth0/camera_info"),
                                       ("rgb/camera_info", "/camera/rgb0/camera_info"),
                                       ("depth_registered/image_rect", "/camera/registered_depth")]))
-        images = [("rgb/image", "/camera/rgb0/image_rect"), ("rgb/camera_info", "/camera/rgb0/camera_info"),
+        images = [("rgb/image", "/camera/rgb0/image_raw"), ("rgb/camera_info", "/camera/rgb0/camera_info"),
                   ("depth/image", "/camera/registered_depth")]
     if odometry:
         # its status line for every frame is too much for a launch's terminal; the warnings stay

@@ -24,7 +24,7 @@ def robot_parameters(context):
         if robot != "rosmaster_x3_plus":
             raise ValueError("depth_obstacles requires the X3 Plus wrist camera")
         rewrites["local_costmap.local_costmap.ros__parameters.voxel_layer.observation_sources"] = "scan depth"
-        nodes.append(Node(package="romi_bot_navigation", executable="depth_obstacles.py",
+        nodes.append(Node(package="romi_bot_navigation", executable="depth_obstacles",
                           parameters=[{"use_sim_time": LaunchConfiguration("use_sim_time")}],
                           remappings=[("/camera/depth0/image_raw", [LaunchConfiguration("depth_camera"), "/image_raw"]),
                                       ("/camera/depth0/camera_info", [LaunchConfiguration("depth_camera"), "/camera_info"])]))
