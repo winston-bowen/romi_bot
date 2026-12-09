@@ -283,6 +283,14 @@ runtime (CUDA, cuDNN and TensorRT in the image):
 The lidar is the A1 on its CP2102 adapter, through the same laser filter as in
 simulation (`/scan_unfiltered` to `/scan`).
 
+The board's firmware (embedded_robotics) runs behind the BSP's bootloader, so
+the Jetson updates it over the same USB serial port, no debug probe: stop the
+robot's launch (only one program may use the port), then in the container
+
+    python3 flash_over_serial.py /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 embedded_robotics.bin
+
+with `flash_over_serial.py` from the BSP's `bootloader/tools` (about 30 s).
+
 The board also takes the X3 Plus's LEDs and OLED, through the same hardware
 interface:
 
