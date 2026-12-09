@@ -23,8 +23,8 @@ ament_target_dependencies(${PROJECT_NAME} hardware_interface pluginlib rclcpp rc
 pluginlib_export_plugin_description_file(hardware_interface rosmaster_x3_plus_firmware.xml)
 
 install(TARGETS ${PROJECT_NAME} DESTINATION lib)
-install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
-install(PROGRAMS scripts/voice_alerts.py DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/voice_alerts.py scripts/voice_phrase_map.py DESTINATION lib/${PROJECT_NAME})
 
 ament_export_libraries(${PROJECT_NAME})
 ament_export_dependencies(hardware_interface pluginlib rclcpp rclcpp_lifecycle)

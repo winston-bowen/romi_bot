@@ -1,0 +1,19 @@
+{
+  "_about": "The Yahboom voice module's factory phrases as this robot's module speaks them (AA 55 FF <ID> FB at 115200 baud), mapped by ear with scripts/voice_phrase_map.py, then rechecked (2026-12-09). They are Yahboom's published list (Command Word Broadcast Word Protocol List V3_EN) 0x0E lower: 0x5F in this firmware is Yahboom's 0x6D, and so on (I am ready: 0x58, one less again). Not reliable: some phrases play only sometimes, after a repeat, or seemingly the one before; IDs not listed stayed silent (the colour phrases, 0x51-0x57, and 0x59-0x5E among them). No phrase here suits an alert.",
+  "phrases": {
+    "0x58": "I am ready",
+    "0x5F": "this is an old school bag, which is recyclable",
+    "0x60": "this is a newspaper, which is recyclable",
+    "0x61": "this is a book, which is ... (end not caught)",
+    "0x62": "this is a syringe, which is toxic waste",
+    "0x63": "this is a waste battery, which is toxic waste",
+    "0x64": "this is a waste battery, which is toxic waste (heard once; doubtful: the same as 0x63, where Yahboom's list, shifted, has the expired cosmetics)",
+    "0x66": "this is a fish bone, which is wet waste",
+    "0x67": "this is a watermelon rind, which is wet waste",
+    "0x68": "this is a apple core, which is wet waste",
+    "0x69": "this is an eggshell, which is wet waste",
+    "0x6A": "this is disposable chopsticks, which is dry waste",
+    "0x6B": "this is a cigarette butt, which is dry waste",
+    "0x6C": "this is a peach pit, considered dry trash"
+  }
+}

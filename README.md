@@ -323,6 +323,12 @@ Yahboom's [Voice_Module_ASR-TTS](https://github.com/YahboomTechnology/Voice_Modu
 burning tool. To check the module without ROS:
 `voice_alerts.py --say 0x67` ("I am ready", a factory phrase) and
 `voice_alerts.py --listen 30` (prints what it sends: say "Hi Yahboom").
+This robot's module turned out to speak Yahboom's published list 0x0E lower
+("I am ready" is 0x58, not 0x67), and not reliably: some phrases play only
+sometimes, after a repeat, or seemingly the one before. What it says, mapped by
+ear, is in `rosmaster_x3_plus_firmware/config/voice_phrases_factory.json`;
+`voice_phrase_map.py` (on the Jetson, with the launch stopped) maps another
+module or firmware the same way.
 
 The lidar is the A1 on its CP2102 adapter, through the same laser filter as in
 simulation (`/scan_unfiltered` to `/scan`).
