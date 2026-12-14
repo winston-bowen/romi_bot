@@ -285,7 +285,8 @@ serial ports (every USB serial port, major 188, under the Jetson's `/dev`, so
 the names above and replugged adapters reach it), the camera, and the GPU
 through NVIDIA's runtime (CUDA, cuDNN and TensorRT in the image):
 
-    docker run -d --name x3_ros --net=host --ipc=host --runtime nvidia --gpus all \
+    docker run -d --name x3_ros --init --net=host --ipc=host --runtime nvidia --gpus all \
+      -e CYCLONEDDS_URI='<CycloneDDS><Domain><General><Interfaces><NetworkInterface name="wlP1p1s0"/></Interfaces></General></Domain></CycloneDDS>' \
       -v /dev:/dev --device-cgroup-rule "c 188:* rmw" \
       --device /dev/video0 --device /dev/video1 \
       --device-cgroup-rule "c 189:* rmw" --device-cgroup-rule "c 81:* rmw" \
@@ -293,6 +294,15 @@ through NVIDIA's runtime (CUDA, cuDNN and TensorRT in the image):
       -v /tmp/.X11-unix:/tmp/.X11-unix -v $HOME/.Xauthority:/home/ros/.Xauthority:ro -e DISPLAY=:1 \
       -v $HOME/romi_bot:/home/ros/romi_bot -e ROS_DOMAIN_ID=2 \
       ros2_docker_env:jetson_jazzy sleep infinity
+
+`--init` reaps the processes that exit inside the container (without it, every
+finished command in `docker exec` stays a zombie). `CYCLONEDDS_URI` puts every
+process in the container on the Wi-Fi interface, as `real_robot.launch.py`
+does for its own nodes (`network_interface:=`): processes with different
+Cyclone interfaces still see each other's small messages, but not large ones
+such as the camera's 3.7 MB point clouds, so a `ros2 topic hz` from a shell
+without it shows nothing on `/camera/depth0/points` while the robot's nodes
+get it. Use the interface's name on the Jetson in question (`ip -br addr`).
 
     ros2 launch romi_bot_bringup real_robot.launch.py robot:=rosmaster_x3_plus network_interface:=wlP1p1s0
 
